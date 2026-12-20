@@ -28,6 +28,8 @@ Telefon sessizdeyken ya da Rahatsız Etme açıkken önemli bir aramayı kaçır
 
 - 👤 **Kişiye özel titreşim:** Rehberden istediğin kişileri seç, sadece onlar için titresin.
 - 🔕 **Sessiz modda da çalışır:** Titreşim alarm kanalından verildiği için sessiz mod çoğunlukla engel olmaz.
+- 🎛️ **Kişiye özel desen:** Her kişi için 7 farklı desenden birini ve "güçlü titreşim" seçeneğini ayarla. Seçince hemen deneyebilirsin. Telefonu açmadan kimin aradığını titreşimden anlarsın.
+- ⏱️ **Arama bitince de titret:** Kaçan aramada titreşim 10 sn, 30 sn, 1 dk ya da 5 dk daha sürsün. Aramayı açarsan hemen durur. "Titreşimi durdur" düğmesiyle elle de kesebilirsin.
 - 📞 **Tüm aramalar modu:** Tek anahtarla herkes için titreşimi aç.
 - ✋ **Akıllı kesme:** Arama açılınca, reddedilince ya da kaçırılınca titreşim durur.
 - 🧪 **Test düğmesi:** Telefonun titreşimini uygulamadan deneyebilirsin.
@@ -46,7 +48,7 @@ Tüm sürümler için sağdaki **Releases** bölümüne bakabilirsin.
 ## 🚀 İlk kullanım
 
 1. **İzinleri ver:** Üstteki turuncu "İzin gerekli" etiketine ya da menüdeki izin adımına dokun. Arayan numarayı görebilmek için telefon durumu ve arama kaydı izni şart.
-2. **Kişi ekle:** "＋ Kişi ekle" ile rehberden kişiyi seç.
+2. **Kişi ekle:** "＋ Kişi ekle" ile rehberden kişiyi seç, ardından titreşim desenini belirle. Sonradan değiştirmek için listedeki kişiye dokun.
 3. **Dene:** "Test titreşimi" ile motorun çalıştığını kontrol et.
 4. **Pil kısıtlamasını kaldır:** Uygulamayı pil optimizasyonundan muaf tut, yoksa telefon arka planda uygulamayı uyutabilir.
 

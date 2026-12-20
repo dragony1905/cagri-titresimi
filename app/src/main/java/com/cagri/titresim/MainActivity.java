@@ -2,6 +2,7 @@ package com.cagri.titresim;
 
 import android.Manifest;
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
@@ -17,7 +18,10 @@ import android.provider.Settings;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.Button;
+import android.widget.CheckBox;
 import android.widget.LinearLayout;
+import android.widget.RadioButton;
+import android.widget.RadioGroup;
 import android.widget.ScrollView;
 import android.widget.Switch;
 import android.widget.TextView;
@@ -48,9 +52,13 @@ public class MainActivity extends Activity {
             0xFF7C5CFF, 0xFF22D3EE, 0xFFF472B6, 0xFFFBBF24, 0xFF34D399, 0xFFFB923C
     };
 
+    private static final String[] AFTER_LABELS = {"Kapalı", "10 saniye", "30 saniye", "1 dakika", "5 dakika"};
+    private static final int[] AFTER_MS = {0, 10000, 30000, 60000, 300000};
+
     private SharedPreferences sp;
     private LinearLayout listBox;
     private TextView permPill;
+    private Button afterBtn;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -93,12 +101,26 @@ public class MainActivity extends Activity {
                 "Kapatırsan hiçbir aramada titreşim vermez.",
                 CallReceiver.KEY_ON, true);
         addSwitch(cardSettings, "Tüm aramalarda titret",
-                "Açıksa kişi listesi yok sayılır, herkes için titrer.",
+                "Açıksa listede olmayanlar da titretir (Klasik desen). Listedekiler kendi desenini kullanır.",
                 CallReceiver.KEY_ALL, false);
+
+        afterBtn = ghostButton("", v -> showAfterDialog());
+        cardSettings.addView(afterBtn, buttonLp());
+        TextView afterDesc = tv("Arama cevaplanmadan biterse (kaçan arama) titreşim bu süre boyunca sürer. "
+                + "Aramayı sen açarsan hemen durur. Aramayı reddedersen de sürebilir.",
+                13, COL_MUTED, false);
+        afterDesc.setPadding(dp(2), dp(8), 0, 0);
+        cardSettings.addView(afterDesc);
+        updateAfterButton();
 
         // Kişiler kartı
         LinearLayout cardPeople = card(root);
         cardPeople.addView(sectionTitle("Titreşim verilecek kişiler"));
+        TextView hint = tv("Kişiye dokunarak titreşim desenini ve şiddetini değiştirebilirsin.",
+                12, COL_MUTED, false);
+        hint.setPadding(0, 0, 0, dp(8));
+        cardPeople.addView(hint);
+
         listBox = new LinearLayout(this);
         listBox.setOrientation(LinearLayout.VERTICAL);
         cardPeople.addView(listBox);
@@ -119,6 +141,10 @@ public class MainActivity extends Activity {
             if (!CallReceiver.vibrate(this, new long[]{0, 700, 300, 700})) {
                 Toast.makeText(this, "Bu cihazda titreşim motoru yok", Toast.LENGTH_SHORT).show();
             }
+        }), buttonLp());
+        cardTools.addView(ghostButton("Titreşimi durdur", v -> {
+            CallReceiver.stop(this);
+            Toast.makeText(this, "Titreşim durduruldu", Toast.LENGTH_SHORT).show();
         }), buttonLp());
         cardTools.addView(ghostButton("Pil kısıtlamasını kaldır", v ->
                 startActivity(new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))),
@@ -169,9 +195,27 @@ public class MainActivity extends Activity {
                 Set<String> copy = new HashSet<>();
                 Set<String> saved = sp.getStringSet(CallReceiver.KEY_LIST, null);
                 if (saved != null) copy.addAll(saved);
-                copy.add((name == null ? "" : name) + "::" + num.trim());
-                sp.edit().putStringSet(CallReceiver.KEY_LIST, copy).apply();
+
+                // Aynı numara zaten varsa onu düzenle
+                String key = CallReceiver.last10(num);
+                String existingRaw = null;
+                for (String raw : copy) {
+                    if (CallReceiver.last10(Entry.parse(raw).number).equals(key)) {
+                        existingRaw = raw;
+                        break;
+                    }
+                }
+
+                String rawToEdit;
+                if (existingRaw == null) {
+                    rawToEdit = new Entry(name == null ? "" : name.trim(), num.trim(), 0, false).serialize();
+                    copy.add(rawToEdit);
+                    sp.edit().putStringSet(CallReceiver.KEY_LIST, copy).apply();
+                } else {
+                    rawToEdit = existingRaw;
+                }
                 refreshList();
+                showPatternDialog(rawToEdit);
             }
         }
     }
@@ -194,16 +238,17 @@ public class MainActivity extends Activity {
             return;
         }
 
-        for (String entry : items) {
-            int cut = entry.indexOf("::");
-            String name = cut >= 0 ? entry.substring(0, cut).trim() : entry;
-            String num = cut >= 0 ? entry.substring(cut + 2) : "";
-            String shown = name.isEmpty() ? num : name;
+        for (String raw : items) {
+            Entry e = Entry.parse(raw);
+            String shown = e.name.trim().isEmpty() ? e.number : e.name.trim();
 
             LinearLayout row = new LinearLayout(this);
             row.setOrientation(LinearLayout.HORIZONTAL);
             row.setGravity(Gravity.CENTER_VERTICAL);
             row.setPadding(0, dp(6), 0, dp(6));
+            row.setBackground(new RippleDrawable(ColorStateList.valueOf(0x22FFFFFF),
+                    null, round(0xFFFFFFFF, 12)));
+            row.setOnClickListener(v -> showPatternDialog(raw));
 
             // Avatar
             String initial = shown.isEmpty() ? "#"
@@ -217,14 +262,16 @@ public class MainActivity extends Activity {
             avatar.setBackground(circle);
             row.addView(avatar, new LinearLayout.LayoutParams(dp(44), dp(44)));
 
-            // Ad ve numara
+            // Ad, numara ve titreşim
             LinearLayout col = new LinearLayout(this);
             col.setOrientation(LinearLayout.VERTICAL);
             col.setPadding(dp(12), 0, dp(8), 0);
             col.addView(tv(shown, 16, COL_TEXT, true));
-            if (!name.isEmpty() && !num.isEmpty()) {
-                col.addView(tv(num, 13, COL_MUTED, false));
+            if (!e.name.trim().isEmpty() && !e.number.isEmpty()) {
+                col.addView(tv(e.number, 13, COL_MUTED, false));
             }
+            col.addView(tv("Titreşim: " + Patterns.NAMES[e.pattern] + (e.strong ? " · Güçlü" : ""),
+                    12, COL_ACCENT2, false));
             row.addView(col, new LinearLayout.LayoutParams(
                     0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
 
@@ -233,7 +280,7 @@ public class MainActivity extends Activity {
             del.setPadding(dp(12), dp(8), dp(4), dp(8));
             del.setOnClickListener(v -> {
                 Set<String> copy = new HashSet<>(items);
-                copy.remove(entry);
+                copy.remove(raw);
                 sp.edit().putStringSet(CallReceiver.KEY_LIST, copy).apply();
                 refreshList();
             });
@@ -241,6 +288,94 @@ public class MainActivity extends Activity {
 
             listBox.addView(row);
         }
+    }
+
+    // ---- Kişiye özel titreşim penceresi ----
+
+    private void showPatternDialog(String raw) {
+        Entry e = Entry.parse(raw);
+        int[] chosen = {e.pattern};
+
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(24), dp(8), dp(24), 0);
+
+        TextView hint = tv("Bir desen seçince titreşimi hemen deneyebilirsin.", 13, COL_MUTED, false);
+        hint.setPadding(0, 0, 0, dp(8));
+        box.addView(hint);
+
+        RadioGroup group = new RadioGroup(this);
+        for (int i = 0; i < Patterns.COUNT; i++) {
+            RadioButton rb = new RadioButton(this);
+            rb.setId(1000 + i);
+            rb.setText(Patterns.NAMES[i]);
+            rb.setTextSize(16);
+            rb.setPadding(dp(8), dp(10), 0, dp(10));
+            group.addView(rb);
+        }
+        group.check(1000 + e.pattern);
+        box.addView(group);
+
+        CheckBox strong = new CheckBox(this);
+        strong.setText("Güçlü titreşim (maksimum şiddet)");
+        strong.setChecked(e.strong);
+        box.addView(strong);
+
+        // Dinleyiciler, ilk seçim yapıldıktan sonra bağlanır; pencere açılırken titremesin
+        group.setOnCheckedChangeListener((g, id) -> {
+            chosen[0] = id - 1000;
+            CallReceiver.preview(this, chosen[0], strong.isChecked());
+        });
+        strong.setOnCheckedChangeListener((b, c) ->
+                CallReceiver.preview(this, chosen[0], c));
+
+        ScrollView sv = new ScrollView(this);
+        sv.addView(box);
+
+        String who = e.name.trim().isEmpty() ? e.number : e.name.trim();
+        new AlertDialog.Builder(this)
+                .setTitle(who + " için titreşim")
+                .setView(sv)
+                .setPositiveButton("Kaydet", (d, w) -> {
+                    Set<String> copy = new HashSet<>();
+                    Set<String> saved = sp.getStringSet(CallReceiver.KEY_LIST, null);
+                    if (saved != null) copy.addAll(saved);
+                    copy.remove(raw);
+                    copy.add(new Entry(e.name, e.number, chosen[0], strong.isChecked()).serialize());
+                    sp.edit().putStringSet(CallReceiver.KEY_LIST, copy).apply();
+                    refreshList();
+                })
+                .setNegativeButton("İptal", null)
+                .setOnDismissListener(dlg -> CallReceiver.stop(this))
+                .show();
+    }
+
+    // ---- Arama bitince titreşim süresi ----
+
+    private void updateAfterButton() {
+        int cur = sp.getInt(CallReceiver.KEY_AFTER, CallReceiver.DEFAULT_AFTER_MS);
+        String label = AFTER_LABELS[0];
+        for (int i = 0; i < AFTER_MS.length; i++) {
+            if (AFTER_MS[i] == cur) label = AFTER_LABELS[i];
+        }
+        afterBtn.setText("Arama bitince de titret: " + label);
+    }
+
+    private void showAfterDialog() {
+        int cur = sp.getInt(CallReceiver.KEY_AFTER, CallReceiver.DEFAULT_AFTER_MS);
+        int idx = 0;
+        for (int i = 0; i < AFTER_MS.length; i++) {
+            if (AFTER_MS[i] == cur) idx = i;
+        }
+        new AlertDialog.Builder(this)
+                .setTitle("Arama bitince titreşim")
+                .setSingleChoiceItems(AFTER_LABELS, idx, (d, which) -> {
+                    sp.edit().putInt(CallReceiver.KEY_AFTER, AFTER_MS[which]).apply();
+                    updateAfterButton();
+                    d.dismiss();
+                })
+                .setNegativeButton("İptal", null)
+                .show();
     }
 
     // ---- İzinler ----
