@@ -18,6 +18,8 @@ import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.RippleDrawable;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.provider.ContactsContract;
 import android.provider.Settings;
 import android.text.InputType;
@@ -33,6 +35,8 @@ import android.widget.ScrollView;
 import android.widget.Switch;
 import android.widget.TextView;
 import android.widget.Toast;
+
+import org.json.JSONObject;
 
 import java.security.SecureRandom;
 import java.util.ArrayList;
@@ -72,7 +76,9 @@ public class MainActivity extends Activity {
     private TextView notifStatus;
     private TextView emgStatus;
     private Button emgSend;
-    private BroadcastReceiver sentReceiver;
+    private Button btnCreate;
+    private Button btnJoin;
+    private Button btnUnpair;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -152,10 +158,9 @@ public class MainActivity extends Activity {
         // Acil durum kartı
         LinearLayout cardEmg = card(root);
         cardEmg.addView(sectionTitle("Acil durum eşi"));
-        TextView emgHint = tv("İki kişi uygulamayı kurup birbirinin numarasını ve aynı kodu girince eşleşir. "
-                + "Kırmızı düğmeye basınca eşinin telefonu, sessizde bile, hem çalar hem titrer. "
-                + "SMS ile gider, internet gerekmez; operatörün SMS ücreti uygulanabilir. "
-                + "Gerçek acil durumlarda 112'yi ara.", 12, COL_MUTED, false);
+        TextView emgHint = tv("İki kişi uygulamayı kurup bir kodla eşleşir. Kırmızı düğmeye basınca eşinin "
+                + "telefonu, sessizde bile, hem çalar hem titrer ve kilit ekranında uyarı açılır. "
+                + "İki telefonda da internet gerekir. Gerçek acil durumlarda 112'yi ara.", 12, COL_MUTED, false);
         emgHint.setPadding(0, 0, 0, dp(10));
         cardEmg.addView(emgHint);
 
@@ -165,14 +170,23 @@ public class MainActivity extends Activity {
 
         emgSend = dangerButton("🆘  ACİL DURUM", v -> confirmEmergency());
         cardEmg.addView(emgSend, buttonLp());
-        cardEmg.addView(ghostButton("Eşleştir / düzenle", v -> showBuddyDialog()), buttonLp());
-        cardEmg.addView(ghostButton("Acil durum izinlerini ver", v -> askEmergencyPermissions()), buttonLp());
-        cardEmg.addView(ghostButton("Bu telefonda test et", v -> {
+        btnCreate = primaryButton("Eşleşme kodu oluştur", v -> createCode());
+        cardEmg.addView(btnCreate, buttonLp());
+        btnJoin = ghostButton("Eşinin kodunu gir", v -> joinCode());
+        cardEmg.addView(btnJoin, buttonLp());
+        cardEmg.addView(ghostButton("Adımı değiştir", v -> showNameDialog(null)), buttonLp());
+        cardEmg.addView(ghostButton("Bildirim iznini ver", v -> askEmergencyPermissions()), buttonLp());
+        cardEmg.addView(ghostButton("Sunucu üzerinden kendime test gönder", v ->
+                registered(() -> sendAlert(true))), buttonLp());
+        cardEmg.addView(ghostButton("Alarmı burada dene (internetsiz)", v -> {
             Emergency.alert(this, "Test");
             startActivity(new Intent(this, AlertActivity.class).putExtra("who", "Test"));
         }), buttonLp());
+        btnUnpair = ghostButton("Eşleşmeyi kaldır", v -> confirmUnpair());
+        cardEmg.addView(btnUnpair, buttonLp());
 
-        // Mesajlar kartı
+        // Mesajlar kartı (yalnızca tam sürüm)
+        if (BuildConfig.FULL) {
         LinearLayout cardMsg = card(root);
         cardMsg.addView(sectionTitle("Mesajlar"));
         addSwitch(cardMsg, "Mesajlarda titret",
@@ -214,6 +228,7 @@ public class MainActivity extends Activity {
                 + "Grup mesajları eşleşmez.", 12, COL_MUTED, false);
         msgNote.setPadding(dp(2), dp(10), 0, 0);
         cardMsg.addView(msgNote);
+        }
 
         // Araçlar kartı
         LinearLayout cardTools = card(root);
@@ -243,26 +258,10 @@ public class MainActivity extends Activity {
         setContentView(scroll);
         refreshList();
 
-        // SMS'in operatöre teslim edilip edilmediğini öğrenmek için
-        sentReceiver = new BroadcastReceiver() {
-            @Override
-            public void onReceive(Context c, Intent i) {
-                if (getResultCode() == Activity.RESULT_OK) {
-                    Toast.makeText(MainActivity.this, "Acil durum SMS'i gönderildi", Toast.LENGTH_LONG).show();
-                } else {
-                    Toast.makeText(MainActivity.this,
-                            "SMS gönderilemedi! Sinyali kontrol et. Gerekirse 112'yi ara.",
-                            Toast.LENGTH_LONG).show();
-                }
-            }
-        };
-        IntentFilter sentFilter = new IntentFilter(ACTION_SMS_SENT);
-        if (Build.VERSION.SDK_INT >= 33) {
-            registerReceiver(sentReceiver, sentFilter, Context.RECEIVER_NOT_EXPORTED);
-        } else {
-            registerReceiver(sentReceiver, sentFilter);
-        }
+        // Bu telefonu sunucuya kaydet (push anahtarıyla), sonra eşleşme durumunu al
+        Server.ensureIdentity(sp);
         updateEmgStatus();
+        PushService.registerDevice(this, r -> refreshPairStatus());
     }
 
     @Override
@@ -271,6 +270,7 @@ public class MainActivity extends Activity {
         updatePermInfo();
         updateNotifStatus();
         updateEmgStatus();
+        refreshPairStatus();
     }
 
     @Override
@@ -527,159 +527,251 @@ public class MainActivity extends Activity {
                 .show();
     }
 
-    // ---- Acil durum eşi ----
-
-    @Override
-    protected void onDestroy() {
-        super.onDestroy();
-        if (sentReceiver != null) {
-            try {
-                unregisterReceiver(sentReceiver);
-            } catch (Exception ignored) {
-                // zaten kayıtlı değil
-            }
-        }
-    }
+    // ---- Acil durum eşi (Lovable sunucusu + Firebase push) ----
 
     private boolean isPaired() {
-        return !sp.getString(Emergency.KEY_BUDDY_NUM, "").isEmpty()
-                && !sp.getString(Emergency.KEY_BUDDY_CODE, "").isEmpty();
+        return sp.getBoolean(Server.KEY_PAIRED, false);
     }
 
-    private String buddyLabel() {
-        String n = sp.getString(Emergency.KEY_BUDDY_NAME, "").trim();
-        return n.isEmpty() ? sp.getString(Emergency.KEY_BUDDY_NUM, "") : n;
+    private String partnerLabel() {
+        String n = sp.getString(Server.KEY_PARTNER, "").trim();
+        return n.isEmpty() ? "Eşin" : n;
+    }
+
+    private void toast(String s) {
+        Toast.makeText(this, s, Toast.LENGTH_LONG).show();
     }
 
     private boolean hasEmergencyPerms() {
-        boolean ok = checkSelfPermission(Manifest.permission.SEND_SMS) == PackageManager.PERMISSION_GRANTED;
         if (Build.VERSION.SDK_INT >= 33) {
-            ok = ok && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
-                    == PackageManager.PERMISSION_GRANTED;
+            return checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED;
         }
-        return ok;
+        return true;
     }
 
     private void askEmergencyPermissions() {
         if (Build.VERSION.SDK_INT >= 33) {
-            requestPermissions(new String[]{
-                    Manifest.permission.SEND_SMS,
-                    Manifest.permission.RECEIVE_SMS,
-                    Manifest.permission.POST_NOTIFICATIONS}, REQ_EMG);
+            requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, REQ_EMG);
         } else {
-            requestPermissions(new String[]{
-                    Manifest.permission.SEND_SMS,
-                    Manifest.permission.RECEIVE_SMS}, REQ_EMG);
+            toast("Bu Android sürümünde ek izin gerekmiyor.");
         }
     }
 
     private void updateEmgStatus() {
         if (emgStatus == null) return;
-        if (isPaired()) {
-            String s = "●  Eşleşti: " + buddyLabel();
-            if (hasEmergencyPerms()) {
-                emgStatus.setTextColor(COL_OK);
-            } else {
-                s += "\n!  İzin eksik, \"Acil durum izinlerini ver\"e dokun";
-                emgStatus.setTextColor(COL_WARN);
-            }
-            emgStatus.setText(s);
-            emgSend.setVisibility(View.VISIBLE);
+        boolean paired = isPaired();
+        String s;
+        int color;
+        if (!Server.configured()) {
+            s = "!  Sunucu adresi ayarlanmamış";
+            color = COL_WARN;
+        } else if (paired) {
+            s = "●  Eşleşti: " + partnerLabel();
+            color = COL_OK;
         } else {
-            emgStatus.setText("Eşleşme yok. \"Eşleştir / düzenle\" ile başla.");
-            emgStatus.setTextColor(COL_MUTED);
-            emgSend.setVisibility(View.GONE);
+            s = "Eşleşme yok. Kod oluştur ya da eşinin kodunu gir.";
+            color = COL_MUTED;
+        }
+        if (!PushService.firebaseReady(this)) {
+            s += "\n!  Bildirim servisi (Firebase) henüz ayarlı değil";
+            color = COL_WARN;
+        }
+        if (!hasEmergencyPerms()) {
+            s += "\n!  Bildirim izni eksik, \"Bildirim iznini ver\"e dokun";
+            color = COL_WARN;
+        }
+        String me = sp.getString(Server.KEY_MY_NAME, "").trim();
+        s += "\nAdın: " + (me.isEmpty() ? "(henüz yok)" : me);
+        emgStatus.setText(s);
+        emgStatus.setTextColor(color);
+
+        emgSend.setVisibility(paired ? View.VISIBLE : View.GONE);
+        btnUnpair.setVisibility(paired ? View.VISIBLE : View.GONE);
+        btnCreate.setVisibility(paired ? View.GONE : View.VISIBLE);
+        btnJoin.setVisibility(paired ? View.GONE : View.VISIBLE);
+    }
+
+    /** Eşleşme durumunu sunucudan alır (eşin eşleşmeyi kaldırmış olabilir). */
+    private void refreshPairStatus() {
+        if (!Server.configured()) return;
+        Server.call("status", Server.auth(sp), r -> {
+            if (!r.optBoolean("ok")) return;
+            boolean paired = r.optBoolean("paired", false);
+            String pn = r.isNull("partner_name") ? "" : r.optString("partner_name", "");
+            sp.edit().putBoolean(Server.KEY_PAIRED, paired).putString(Server.KEY_PARTNER, pn).apply();
+            updateEmgStatus();
+        });
+    }
+
+    /** Ad yoksa önce sorar; sonra cihazı sunucuya kaydedip işi yapar. */
+    private void withName(Runnable action) {
+        if (sp.getString(Server.KEY_MY_NAME, "").trim().isEmpty()) {
+            showNameDialog(action);
+        } else {
+            registered(action);
         }
     }
 
-    private void confirmEmergency() {
-        if (!hasEmergencyPerms()) {
-            askEmergencyPermissions();
-            return;
-        }
+    /** Cihazı (push anahtarıyla) sunucuya kaydeder, başarılıysa işi yapar. */
+    private void registered(Runnable action) {
+        PushService.registerDevice(this, r -> {
+            if (r.optBoolean("ok")) {
+                action.run();
+            } else {
+                toast(Server.errorText(r));
+            }
+        });
+    }
+
+    private LinearLayout dialogBox() {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(24), dp(8), dp(24), 0);
+        return box;
+    }
+
+    private void showNameDialog(Runnable after) {
+        LinearLayout box = dialogBox();
+        EditText et = styledField("Adın (eşin bunu görecek)", sp.getString(Server.KEY_MY_NAME, ""),
+                InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_WORDS);
+        box.addView(et);
         new AlertDialog.Builder(this)
-                .setTitle("Acil durum gönderilsin mi?")
-                .setMessage(buddyLabel() + " kişisinin telefonu çalacak ve titreyecek.")
-                .setPositiveButton("Gönder", (d, w) -> sendEmergency())
+                .setTitle("Adın")
+                .setView(box)
+                .setPositiveButton("Kaydet", (d, w) -> {
+                    String n = et.getText().toString().trim();
+                    if (n.length() > 40) n = n.substring(0, 40);
+                    if (n.isEmpty()) {
+                        toast("Bir ad yazmalısın");
+                        return;
+                    }
+                    sp.edit().putString(Server.KEY_MY_NAME, n).apply();
+                    updateEmgStatus();
+                    registered(after != null ? after : () -> toast("Adın kaydedildi"));
+                })
                 .setNegativeButton("İptal", null)
                 .show();
     }
 
-    private void sendEmergency() {
-        Intent si = new Intent(ACTION_SMS_SENT).setPackage(getPackageName());
-        PendingIntent pi = PendingIntent.getBroadcast(this, 7, si,
-                PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
-        if (Emergency.send(this, sp, pi)) {
-            Toast.makeText(this, "Gönderiliyor...", Toast.LENGTH_SHORT).show();
-        } else {
-            Toast.makeText(this, "SMS gönderilemedi. Tekrar dene ya da 112'yi ara.",
-                    Toast.LENGTH_LONG).show();
-        }
+    private void createCode() {
+        withName(() -> Server.call("pair-create", Server.auth(sp), r -> {
+            if (!r.optBoolean("ok")) {
+                toast(Server.errorText(r));
+                return;
+            }
+            showCodeDialog(r.optString("code", ""));
+        }));
     }
 
-    private void showBuddyDialog() {
-        LinearLayout box = new LinearLayout(this);
-        box.setOrientation(LinearLayout.VERTICAL);
-        box.setPadding(dp(24), dp(8), dp(24), 0);
-
-        EditText nameEt = styledField("Eşinin adı (isteğe bağlı)",
-                sp.getString(Emergency.KEY_BUDDY_NAME, ""),
-                InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_WORDS);
-        EditText numEt = styledField("Eşinin numarası (+90...)",
-                sp.getString(Emergency.KEY_BUDDY_NUM, ""), InputType.TYPE_CLASS_PHONE);
-        EditText codeEt = styledField("Ortak kod (iki telefonda aynı)",
-                sp.getString(Emergency.KEY_BUDDY_CODE, ""), InputType.TYPE_CLASS_TEXT);
-        box.addView(nameEt);
-        box.addView(numEt);
-        box.addView(codeEt);
-
-        Button gen = ghostButton("Rastgele kod üret", v ->
-                codeEt.setText(String.valueOf(100000 + new SecureRandom().nextInt(900000))));
-        box.addView(gen, buttonLp());
-
-        TextView info = tv("Eşin de senin numaranı yazıp aynı kodu girmeli. Kodu ona güvendiğin bir yoldan "
-                + "(yüz yüze ya da arayarak) söyle. Kod, acil durum SMS'inin içinde gider; gelen kutusunda "
-                + "görünür, o yüzden telefonunu başkasına açma.", 12, COL_MUTED, false);
-        info.setPadding(0, dp(10), 0, dp(6));
+    private void showCodeDialog(String code) {
+        LinearLayout box = dialogBox();
+        TextView big = tv(code, 44, COL_TEXT, true);
+        big.setGravity(Gravity.CENTER);
+        big.setLetterSpacing(0.15f);
+        big.setPadding(0, dp(8), 0, dp(8));
+        box.addView(big);
+        TextView info = tv("Bu kodu eşine söyle. O, kendi telefonunda \"Eşinin kodunu gir\"e dokunup "
+                + "bu kodu yazsın. Kod 10 dakika geçerli. Eşin girince bu pencere kendiliğinden kapanır.",
+                13, COL_MUTED, false);
+        info.setPadding(0, 0, 0, dp(8));
         box.addView(info);
 
-        ScrollView sv = new ScrollView(this);
-        sv.addView(box);
+        AlertDialog dlg = new AlertDialog.Builder(this)
+                .setTitle("Eşleşme kodun")
+                .setView(box)
+                .setNegativeButton("Kapat", null)
+                .create();
 
-        AlertDialog.Builder b = new AlertDialog.Builder(this)
-                .setTitle("Acil durum eşleşmesi")
-                .setView(sv)
-                .setPositiveButton("Kaydet", (d, w) -> {
-                    String num = numEt.getText().toString().trim();
-                    String code = codeEt.getText().toString().trim();
-                    if (CallReceiver.last10(num).length() < 10) {
-                        Toast.makeText(this, "Numara eksik görünüyor", Toast.LENGTH_LONG).show();
-                        return;
-                    }
-                    if (code.length() < 4) {
-                        Toast.makeText(this, "Kod en az 4 karakter olmalı", Toast.LENGTH_LONG).show();
-                        return;
-                    }
-                    sp.edit()
-                            .putString(Emergency.KEY_BUDDY_NAME, nameEt.getText().toString().trim())
-                            .putString(Emergency.KEY_BUDDY_NUM, num)
-                            .putString(Emergency.KEY_BUDDY_CODE, code)
-                            .apply();
+        // Eşin kodu girince otomatik anla (3 saniyede bir sor)
+        Handler h = new Handler(Looper.getMainLooper());
+        long end = System.currentTimeMillis() + 10 * 60 * 1000;
+        Runnable[] poll = new Runnable[1];
+        poll[0] = () -> {
+            if (!dlg.isShowing() || System.currentTimeMillis() > end) return;
+            Server.call("status", Server.auth(sp), r -> {
+                if (r.optBoolean("ok") && r.optBoolean("paired")) {
+                    String pn = r.isNull("partner_name") ? "" : r.optString("partner_name", "");
+                    sp.edit().putBoolean(Server.KEY_PAIRED, true).putString(Server.KEY_PARTNER, pn).apply();
                     updateEmgStatus();
-                    if (!hasEmergencyPerms()) askEmergencyPermissions();
-                })
-                .setNegativeButton("İptal", null);
-        if (isPaired()) {
-            b.setNeutralButton("Eşleşmeyi kaldır", (d, w) -> {
-                sp.edit()
-                        .remove(Emergency.KEY_BUDDY_NAME)
-                        .remove(Emergency.KEY_BUDDY_NUM)
-                        .remove(Emergency.KEY_BUDDY_CODE)
-                        .apply();
-                updateEmgStatus();
+                    if (dlg.isShowing()) dlg.dismiss();
+                    toast("Eşleşti: " + partnerLabel());
+                } else {
+                    h.postDelayed(poll[0], 3000);
+                }
             });
-        }
-        b.show();
+        };
+        dlg.setOnShowListener(d -> h.postDelayed(poll[0], 3000));
+        dlg.show();
+    }
+
+    private void joinCode() {
+        LinearLayout box = dialogBox();
+        EditText et = styledField("6 haneli kod", "", InputType.TYPE_CLASS_NUMBER);
+        box.addView(et);
+        new AlertDialog.Builder(this)
+                .setTitle("Eşinin kodunu gir")
+                .setView(box)
+                .setPositiveButton("Eşleş", (d, w) -> {
+                    String code = et.getText().toString().trim();
+                    if (!code.matches("\\d{6}")) {
+                        toast("Kod 6 haneli olmalı");
+                        return;
+                    }
+                    withName(() -> Server.call("pair-join", Server.with(Server.auth(sp), "code", code), r -> {
+                        if (!r.optBoolean("ok")) {
+                            toast(Server.errorText(r));
+                            return;
+                        }
+                        sp.edit()
+                                .putBoolean(Server.KEY_PAIRED, true)
+                                .putString(Server.KEY_PARTNER, r.optString("partner_name", ""))
+                                .apply();
+                        updateEmgStatus();
+                        toast("Eşleşti: " + partnerLabel());
+                    }));
+                })
+                .setNegativeButton("İptal", null)
+                .show();
+    }
+
+    private void confirmUnpair() {
+        new AlertDialog.Builder(this)
+                .setTitle("Eşleşme kaldırılsın mı?")
+                .setMessage(partnerLabel() + " ile eşleşmen iki tarafta da kaldırılacak.")
+                .setPositiveButton("Kaldır", (d, w) -> Server.call("unpair", Server.auth(sp), r -> {
+                    if (!r.optBoolean("ok")) {
+                        toast(Server.errorText(r));
+                        return;
+                    }
+                    sp.edit().putBoolean(Server.KEY_PAIRED, false).remove(Server.KEY_PARTNER).apply();
+                    updateEmgStatus();
+                    toast("Eşleşme kaldırıldı");
+                }))
+                .setNegativeButton("İptal", null)
+                .show();
+    }
+
+    private void confirmEmergency() {
+        new AlertDialog.Builder(this)
+                .setTitle("Acil durum gönderilsin mi?")
+                .setMessage(partnerLabel() + " kişisinin telefonu çalacak ve titreyecek.")
+                .setPositiveButton("Gönder", (d, w) -> sendAlert(false))
+                .setNegativeButton("İptal", null)
+                .show();
+    }
+
+    private void sendAlert(boolean test) {
+        Toast.makeText(this, test ? "Test gönderiliyor..." : "Gönderiliyor...", Toast.LENGTH_SHORT).show();
+        JSONObject body = Server.auth(sp);
+        if (test) Server.with(body, "test", true);
+        Server.call("alert", body, r -> {
+            if (r.optBoolean("ok")) {
+                toast(test ? "Test gönderildi. Birkaç saniye içinde bu telefon çalmalı."
+                        : "Acil durum gönderildi");
+            } else {
+                toast(Server.errorText(r));
+            }
+        });
     }
 
     private EditText styledField(String hint, String value, int inputType) {
@@ -728,6 +820,7 @@ public class MainActivity extends Activity {
     }
 
     private void updateNotifStatus() {
+        if (notifStatus == null) return; // hafif sürümde mesaj kartı yok
         if (notifAccessEnabled()) {
             notifStatus.setText("●  Bildirim erişimi açık");
             notifStatus.setTextColor(COL_OK);
@@ -740,16 +833,21 @@ public class MainActivity extends Activity {
     // ---- İzinler ----
 
     private boolean hasPermissions() {
-        return checkSelfPermission(Manifest.permission.READ_PHONE_STATE) == PackageManager.PERMISSION_GRANTED
-                && checkSelfPermission(Manifest.permission.READ_CALL_LOG) == PackageManager.PERMISSION_GRANTED
-                && checkSelfPermission(Manifest.permission.RECEIVE_SMS) == PackageManager.PERMISSION_GRANTED;
+        boolean ok = checkSelfPermission(Manifest.permission.READ_PHONE_STATE) == PackageManager.PERMISSION_GRANTED
+                && checkSelfPermission(Manifest.permission.READ_CALL_LOG) == PackageManager.PERMISSION_GRANTED;
+        if (BuildConfig.FULL) {
+            ok = ok && checkSelfPermission(Manifest.permission.RECEIVE_SMS) == PackageManager.PERMISSION_GRANTED;
+        }
+        return ok;
     }
 
     private void askPermissions() {
-        requestPermissions(new String[]{
-                Manifest.permission.READ_PHONE_STATE,
-                Manifest.permission.READ_CALL_LOG,
-                Manifest.permission.RECEIVE_SMS}, REQ_PERM);
+        List<String> perms = new ArrayList<>();
+        perms.add(Manifest.permission.READ_PHONE_STATE);
+        perms.add(Manifest.permission.READ_CALL_LOG);
+        if (BuildConfig.FULL) perms.add(Manifest.permission.RECEIVE_SMS);
+        if (Build.VERSION.SDK_INT >= 33) perms.add(Manifest.permission.POST_NOTIFICATIONS);
+        requestPermissions(perms.toArray(new String[0]), REQ_PERM);
     }
 
     private void updatePermInfo() {

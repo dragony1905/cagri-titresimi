@@ -23,17 +23,18 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Debug APK derle
-        run: gradle assembleDebug --no-daemon
+      - name: Hafif ve tam APK derle
+        run: gradle assembleHafifDebug assembleTamDebug --no-daemon
 
-      - name: APK'yı Releases bölümüne düz dosya olarak yayınla
+      - name: APK'ları Releases bölümüne düz dosya olarak yayınla
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          cp app/build/outputs/apk/debug/app-debug.apk CagriTitresimi.apk
+          cp app/build/outputs/apk/hafif/debug/app-hafif-debug.apk CagriTitresimi-Hafif.apk
+          cp app/build/outputs/apk/tam/debug/app-tam-debug.apk CagriTitresimi-Tam.apk
           gh release delete son-surum --cleanup-tag --yes || true
-          gh release create son-surum CagriTitresimi.apk \
+          gh release create son-surum CagriTitresimi-Hafif.apk CagriTitresimi-Tam.apk \
             --target "$GITHUB_SHA" \
             --title "Çağrı Titreşimi (son sürüm)" \
-            --notes "Otomatik derlendi. Commit: ${GITHUB_SHA::7}" \
+            --notes "Hafif: aramalar + acil durum (Play Protect engellemez). Tam: SMS ve WhatsApp/Instagram titreşimi dahil her şey. Commit: ${GITHUB_SHA::7}" \
             --latest

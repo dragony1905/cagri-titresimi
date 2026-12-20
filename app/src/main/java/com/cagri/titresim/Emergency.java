@@ -6,62 +6,23 @@ import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
-import android.content.SharedPreferences;
 import android.graphics.drawable.Icon;
 import android.media.AudioAttributes;
 import android.media.AudioManager;
 import android.media.RingtoneManager;
 import android.net.Uri;
-import android.os.Build;
-import android.telephony.SmsManager;
 
 /**
- * Acil durum eşleşmesi. İki telefon birbirinin numarasını ve aynı ortak kodu kaydeder.
- * Düğmeye basan taraf "CT-ACIL kod" SMS'i yollar. Karşı telefon numarayı ve kodu doğrularsa
- * alarm sesiyle çalar, titrer ve tam ekran uyarı gösterir.
+ * Acil durum alarmı. Eşten gelen push mesajı (PushService) bu telefonda alarm sesi,
+ * güçlü SOS titreşimi ve kilit ekranında tam ekran uyarı başlatır.
  */
 final class Emergency {
 
-    static final String KEY_BUDDY_NUM = "buddy_num";
-    static final String KEY_BUDDY_CODE = "buddy_code";
-    static final String KEY_BUDDY_NAME = "buddy_name";
-
-    private static final String PREFIX = "CT-ACIL ";
     private static final String CHANNEL = "acil_v1";
     private static final int NOTIF_ID = 4242;
     private static final int SOS_PATTERN = 6; // Patterns.NAMES içindeki "SOS"
 
     private Emergency() {
-    }
-
-    /** Eşe acil durum SMS'i gönderir. SMS işletim sistemine teslim edilebildiyse true döner. */
-    @SuppressWarnings("deprecation")
-    static boolean send(Context c, SharedPreferences sp, PendingIntent sentResult) {
-        String num = sp.getString(KEY_BUDDY_NUM, "");
-        String code = sp.getString(KEY_BUDDY_CODE, "");
-        if (num.isEmpty() || code.isEmpty()) return false;
-        try {
-            SmsManager sm = Build.VERSION.SDK_INT >= 31
-                    ? c.getSystemService(SmsManager.class)
-                    : SmsManager.getDefault();
-            sm.sendTextMessage(num, null, PREFIX + code, sentResult, null);
-            return true;
-        } catch (Exception e) {
-            return false;
-        }
-    }
-
-    /** Gelen SMS eşin acil durum mesajıysa alarmı başlatır ve true döner. */
-    static boolean handleIncoming(Context c, SharedPreferences sp, String from, String body) {
-        if (body == null || !body.startsWith(PREFIX)) return false;
-        String num = sp.getString(KEY_BUDDY_NUM, "");
-        String code = sp.getString(KEY_BUDDY_CODE, "");
-        if (num.isEmpty() || code.isEmpty()) return false;
-        if (!CallReceiver.last10(from).equals(CallReceiver.last10(num))) return false;
-        if (!body.substring(PREFIX.length()).trim().equalsIgnoreCase(code)) return false;
-
-        alert(c, sp.getString(KEY_BUDDY_NAME, ""));
-        return true;
     }
 
     /** Bu telefonda alarm sesi, titreşim ve tam ekran uyarı başlatır. */
