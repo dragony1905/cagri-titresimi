@@ -43,6 +43,11 @@ final class Patterns {
         return build(id, 65000, 400);
     }
 
+    /** Mesaj geldiğinde verilecek kısa desen (yaklaşık 3,5 saniye). */
+    static long[] message(int id) {
+        return build(id, 3500, 80);
+    }
+
     /** Arama bittikten sonra, verilen süre boyunca sürecek desen. */
     static long[] timed(int id, long ms) {
         return build(id, ms, 3000);

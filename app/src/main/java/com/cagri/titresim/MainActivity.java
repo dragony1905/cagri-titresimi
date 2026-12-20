@@ -59,6 +59,7 @@ public class MainActivity extends Activity {
     private LinearLayout listBox;
     private TextView permPill;
     private Button afterBtn;
+    private TextView notifStatus;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -134,6 +135,49 @@ public class MainActivity extends Activity {
         addLp.topMargin = dp(14);
         cardPeople.addView(add, addLp);
 
+        // Mesajlar kartı
+        LinearLayout cardMsg = card(root);
+        cardMsg.addView(sectionTitle("Mesajlar"));
+        addSwitch(cardMsg, "Mesajlarda titret",
+                "Listedeki kişiler yazınca kendi desenleriyle kısa titreşim verir.",
+                Messages.KEY_MSG_ON, true);
+        addSwitch(cardMsg, "SMS",
+                "Kısa mesajları dinler. Gönderen numara listedeki kişiyle eşleşmeli.",
+                Messages.KEY_SMS, true);
+        addSwitch(cardMsg, "Tüm mesajlarda titret",
+                "Açıksa listede olmayanlar da titretir (Klasik desen).",
+                Messages.KEY_MSG_ALL, false);
+
+        TextView appsTitle = sectionTitle("Mesaj uygulamaları");
+        appsTitle.setPadding(0, dp(8), 0, dp(4));
+        cardMsg.addView(appsTitle);
+        for (int i = 0; i < Messages.APP_NAMES.length; i++) {
+            addAppSwitch(cardMsg, Messages.APP_NAMES[i], Messages.APP_PKGS[i]);
+        }
+
+        notifStatus = tv("", 13, COL_MUTED, true);
+        notifStatus.setPadding(0, dp(12), 0, 0);
+        cardMsg.addView(notifStatus);
+        cardMsg.addView(ghostButton("Bildirim erişimini aç", v -> {
+            try {
+                startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS));
+            } catch (Exception ex) {
+                Toast.makeText(this, "Ayarlar açılamadı", Toast.LENGTH_SHORT).show();
+            }
+        }), buttonLp());
+        cardMsg.addView(ghostButton("Ayar gri mi? Uygulama bilgisini aç", v -> {
+            Intent i = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
+            i.setData(android.net.Uri.parse("package:" + getPackageName()));
+            startActivity(i);
+        }), buttonLp());
+        TextView msgNote = tv("Uygulama mesajları bildirimden okunur, bu yüzden bildirim erişimi gerekir. "
+                + "Android 13 ve üstünde APK'yı dışarıdan kurduysan seçenek gri olabilir: "
+                + "Uygulama bilgisi → sağ üstte ⋮ → \"Kısıtlanmış ayarlara izin ver\", sonra tekrar dene. "
+                + "Eşleşme bildirimdeki ada göre yapılır, kişi adı rehberdekiyle aynı olmalı. "
+                + "Grup mesajları eşleşmez.", 12, COL_MUTED, false);
+        msgNote.setPadding(dp(2), dp(10), 0, 0);
+        cardMsg.addView(msgNote);
+
         // Araçlar kartı
         LinearLayout cardTools = card(root);
         cardTools.addView(sectionTitle("Araçlar"));
@@ -167,6 +211,7 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         updatePermInfo();
+        updateNotifStatus();
     }
 
     @Override
@@ -378,17 +423,56 @@ public class MainActivity extends Activity {
                 .show();
     }
 
+    // ---- Mesaj uygulamaları ----
+
+    private void addAppSwitch(LinearLayout parent, String name, String pkg) {
+        Set<String> off = sp.getStringSet(Messages.KEY_APPS_OFF, null);
+        Switch s = new Switch(this);
+        s.setText(name);
+        s.setTextColor(COL_TEXT);
+        s.setTextSize(15);
+        s.setChecked(off == null || !off.contains(pkg));
+        s.setOnCheckedChangeListener((btn, checked) -> {
+            Set<String> copy = new HashSet<>();
+            Set<String> saved = sp.getStringSet(Messages.KEY_APPS_OFF, null);
+            if (saved != null) copy.addAll(saved);
+            if (checked) copy.remove(pkg);
+            else copy.add(pkg);
+            sp.edit().putStringSet(Messages.KEY_APPS_OFF, copy).apply();
+        });
+        s.setPadding(0, dp(8), 0, dp(8));
+        parent.addView(s, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+    }
+
+    private boolean notifAccessEnabled() {
+        String enabled = Settings.Secure.getString(getContentResolver(), "enabled_notification_listeners");
+        return enabled != null && enabled.contains(getPackageName());
+    }
+
+    private void updateNotifStatus() {
+        if (notifAccessEnabled()) {
+            notifStatus.setText("●  Bildirim erişimi açık");
+            notifStatus.setTextColor(COL_OK);
+        } else {
+            notifStatus.setText("!  Bildirim erişimi kapalı (uygulama mesajları için gerekli)");
+            notifStatus.setTextColor(COL_WARN);
+        }
+    }
+
     // ---- İzinler ----
 
     private boolean hasPermissions() {
         return checkSelfPermission(Manifest.permission.READ_PHONE_STATE) == PackageManager.PERMISSION_GRANTED
-                && checkSelfPermission(Manifest.permission.READ_CALL_LOG) == PackageManager.PERMISSION_GRANTED;
+                && checkSelfPermission(Manifest.permission.READ_CALL_LOG) == PackageManager.PERMISSION_GRANTED
+                && checkSelfPermission(Manifest.permission.RECEIVE_SMS) == PackageManager.PERMISSION_GRANTED;
     }
 
     private void askPermissions() {
         requestPermissions(new String[]{
                 Manifest.permission.READ_PHONE_STATE,
-                Manifest.permission.READ_CALL_LOG}, REQ_PERM);
+                Manifest.permission.READ_CALL_LOG,
+                Manifest.permission.RECEIVE_SMS}, REQ_PERM);
     }
 
     private void updatePermInfo() {

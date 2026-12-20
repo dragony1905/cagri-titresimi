@@ -82,7 +82,12 @@ public class CallReceiver extends BroadcastReceiver {
         }
     }
 
-    private static Entry find(SharedPreferences sp, String incoming) {
+    /** Şu an bir arama için çalma titreşimi sürüyor mu? */
+    static boolean isRinging() {
+        return active && System.currentTimeMillis() < until;
+    }
+
+    static Entry find(SharedPreferences sp, String incoming) {
         String key = last10(incoming);
         if (key.isEmpty()) return null;
         Set<String> set = sp.getStringSet(KEY_LIST, null);
