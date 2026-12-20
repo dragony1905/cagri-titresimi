@@ -6,9 +6,10 @@ import android.os.Bundle;
 import android.service.notification.NotificationListenerService;
 import android.service.notification.StatusBarNotification;
 
+import java.util.List;
 import java.util.Set;
 
-/** WhatsApp, Telegram gibi uygulamaların bildirimlerini okuyup kişiye göre titreşim verir. */
+/** WhatsApp, Instagram, Telegram gibi uygulamaların bildirimlerini okuyup kişiye göre titreşim verir. */
 public class MessageListener extends NotificationListenerService {
 
     private String lastSig = "";
@@ -18,7 +19,8 @@ public class MessageListener extends NotificationListenerService {
     public void onNotificationPosted(StatusBarNotification sbn) {
         if (sbn == null) return;
         String pkg = sbn.getPackageName();
-        if (!Messages.isSupportedApp(pkg)) return;
+        String app = Messages.appName(pkg);
+        if (app == null) return;
 
         Notification n = sbn.getNotification();
         if (n == null) return;
@@ -36,7 +38,7 @@ public class MessageListener extends NotificationListenerService {
         CharSequence tx = ex.getCharSequence(Notification.EXTRA_TEXT);
         String title = t == null ? "" : t.toString().trim();
         String text = tx == null ? "" : tx.toString().trim();
-        if (title.isEmpty() || text.isEmpty()) return;
+        if (title.isEmpty() && text.isEmpty()) return;
 
         // Uygulamalar aynı bildirimi birkaç kez güncelleyebilir: art arda aynısını yok say
         String sig = pkg + "|" + title + "|" + text;
@@ -45,6 +47,11 @@ public class MessageListener extends NotificationListenerService {
         lastSig = sig;
         lastAt = now;
 
-        Messages.fire(this, sp, Messages.findByName(sp, title));
+        List<String> names = Messages.candidates(ex, app);
+        if (names.isEmpty()) return;
+
+        Entry e = Messages.findByCandidates(sp, names);
+        Messages.logRecent(sp, app, names, e);
+        Messages.fire(this, sp, e);
     }
 }

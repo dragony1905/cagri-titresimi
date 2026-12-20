@@ -36,7 +36,11 @@ import android.widget.Switch;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import org.json.JSONArray;
 import org.json.JSONObject;
+
+import java.text.SimpleDateFormat;
+import java.util.Date;
 
 import java.security.SecureRandom;
 import java.util.ArrayList;
@@ -221,6 +225,7 @@ public class MainActivity extends Activity {
             i.setData(android.net.Uri.parse("package:" + getPackageName()));
             startActivity(i);
         }), buttonLp());
+        cardMsg.addView(primaryButton("Son mesaj bildirimlerini gör", v -> showRecentDialog()), buttonLp());
         TextView msgNote = tv("Uygulama mesajları bildirimden okunur, bu yüzden bildirim erişimi gerekir. "
                 + "Android 13 ve üstünde APK'yı dışarıdan kurduysan seçenek gri olabilir: "
                 + "Uygulama bilgisi → sağ üstte ⋮ → \"Kısıtlanmış ayarlara izin ver\", sonra tekrar dene. "
@@ -790,6 +795,94 @@ public class MainActivity extends Activity {
         b.setTextSize(18);
         b.setMinHeight(dp(64));
         return b;
+    }
+
+    // ---- Son mesaj bildirimleri (hangi adla geldiğini görmek için) ----
+
+    private void showRecentDialog() {
+        JSONArray arr = Messages.recent(sp);
+        if (arr.length() == 0) {
+            toast("Henüz mesaj bildirimi yok. Bildirim erişimini aç, sonra birine sana mesaj attır "
+                    + "ve buraya tekrar bak.");
+            return;
+        }
+        SimpleDateFormat fmt = new SimpleDateFormat("HH:mm", Locale.forLanguageTag("tr-TR"));
+        String[] labels = new String[arr.length()];
+        for (int i = 0; i < arr.length(); i++) {
+            JSONObject o = arr.optJSONObject(i);
+            if (o == null) {
+                labels[i] = "?";
+                continue;
+            }
+            JSONArray names = o.optJSONArray("names");
+            StringBuilder ns = new StringBuilder();
+            for (int j = 0; names != null && j < names.length(); j++) {
+                if (j > 0) ns.append("  /  ");
+                ns.append(names.optString(j));
+            }
+            String match = o.optString("match", "");
+            labels[i] = o.optString("app") + " · " + fmt.format(new Date(o.optLong("t")))
+                    + "\n" + ns
+                    + "\n" + (match.isEmpty() ? "✗ Eşleşmedi, dokun ve kişiye ekle" : "✓ Eşleşti: " + match);
+        }
+        new AlertDialog.Builder(this)
+                .setTitle("Son mesaj bildirimleri")
+                .setItems(labels, (d, w) -> {
+                    JSONObject o = arr.optJSONObject(w);
+                    if (o != null) pickRecentName(o.optJSONArray("names"));
+                })
+                .setNegativeButton("Kapat", null)
+                .show();
+    }
+
+    private void pickRecentName(JSONArray names) {
+        if (names == null || names.length() == 0) return;
+        if (names.length() == 1) {
+            assignMessageName(names.optString(0));
+            return;
+        }
+        String[] items = new String[names.length()];
+        for (int i = 0; i < items.length; i++) items[i] = names.optString(i);
+        new AlertDialog.Builder(this)
+                .setTitle("Hangisi gönderenin adı?")
+                .setItems(items, (d, w) -> assignMessageName(items[w]))
+                .setNegativeButton("İptal", null)
+                .show();
+    }
+
+    /** Bildirimdeki adı listedeki bir kişinin Instagram/mesaj adı olarak kaydeder. */
+    private void assignMessageName(String name) {
+        Set<String> saved = sp.getStringSet(CallReceiver.KEY_LIST, null);
+        List<String> raws = new ArrayList<>();
+        if (saved != null) raws.addAll(saved);
+        Collections.sort(raws);
+        if (raws.isEmpty()) {
+            toast("Önce kişi ekle, sonra bu adı ona bağla.");
+            return;
+        }
+        String[] labels = new String[raws.size()];
+        for (int i = 0; i < labels.length; i++) {
+            Entry e = Entry.parse(raws.get(i));
+            labels[i] = e.name.trim().isEmpty() ? e.number : e.name.replace(";", " · ");
+        }
+        String clean = name.replace("::", ":").replace(";", " ").trim();
+        new AlertDialog.Builder(this)
+                .setTitle("\"" + clean + "\" kime ait?")
+                .setItems(labels, (d, w) -> {
+                    String raw = raws.get(w);
+                    Entry e = Entry.parse(raw);
+                    String first = e.name.split(";", 2)[0].trim();
+                    String newName = first.isEmpty() ? clean : first + ";" + clean;
+                    Set<String> copy = new HashSet<>(raws);
+                    copy.remove(raw);
+                    copy.add(new Entry(newName, e.number, e.pattern, e.strong).serialize());
+                    sp.edit().putStringSet(CallReceiver.KEY_LIST, copy).apply();
+                    refreshList();
+                    toast("\"" + clean + "\" adı " + (first.isEmpty() ? clean : first)
+                            + " kişisine eklendi. Bu addan gelen mesajlar artık titretecek.");
+                })
+                .setNegativeButton("İptal", null)
+                .show();
     }
 
     // ---- Mesaj uygulamaları ----

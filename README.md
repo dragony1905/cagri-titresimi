@@ -39,7 +39,7 @@
 | Kaçan aramada titreşime devam | ✅ | ✅ |
 | 🆘 Acil durum eşi | ✅ | ✅ |
 | SMS titreşimi | — | ✅ |
-| WhatsApp, Instagram, Telegram, Messenger, Signal | — | ✅ |
+| WhatsApp, Instagram (Lite dahil), Telegram, Messenger, Signal | — | ✅ |
 | Google Play Protect | Engellemez | Kurarken geçici kapatman gerekir |
 | **İndir** | **[Hafif APK](https://github.com/dragony1905/cagri-titresimi/releases/latest/download/CagriTitresimi-Hafif.apk)** | **[Tam APK](https://github.com/dragony1905/cagri-titresimi/releases/latest/download/CagriTitresimi-Tam.apk)** |
 
@@ -120,7 +120,7 @@ Kişi başka bir numarayla arıyor olabilir; numarayı kişinin penceresinden ko
 <details>
 <summary><b>WhatsApp ya da Instagram mesajında titremiyor (Tam)</b></summary>
 
-Bildirim erişiminin açık olduğunu kontrol et. Eşleşme bildirimdeki ada göre yapılır: WhatsApp'ta rehberdeki ad, Instagram'da mesajda görünen ad ya da kullanıcı adı. Kişinin penceresindeki ad alanlarını buna göre düzelt. Grup mesajları eşleşmez.
+Bildirim erişiminin açık olduğunu kontrol et. Sonra kendine bir mesaj attır ve **Son mesaj bildirimlerini gör**'e dokun: uygulamanın adı nasıl gönderdiğini orada görürsün. "Eşleşmedi" yazan satıra dokunup doğru kişiyi seçersen o ad kişiye eklenir. Instagram'da bildirim önizlemesi kapalıysa ("Yeni mesaj" gibi) gönderen adı gelmez; Instagram ayarlarından mesaj bildirimlerinde önizlemeyi aç. Grup mesajları eşleşmez.
 </details>
 
 <details>
