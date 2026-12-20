@@ -18,6 +18,7 @@ public class AlertActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        L.init(this);
 
         if (Build.VERSION.SDK_INT >= 27) {
             setShowWhenLocked(true);
@@ -26,7 +27,7 @@ public class AlertActivity extends Activity {
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
 
         String who = getIntent().getStringExtra("who");
-        if (who == null || who.trim().isEmpty()) who = "Eşin";
+        if (who == null || who.trim().isEmpty()) who = L.s("Eşin", "Your partner");
 
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
@@ -35,15 +36,15 @@ public class AlertActivity extends Activity {
         root.setPadding(dp(28), dp(28), dp(28), dp(28));
 
         root.addView(text("🆘", 72, false));
-        root.addView(text("ACİL DURUM", 38, true));
+        root.addView(text(L.s("ACİL DURUM", "EMERGENCY"), 38, true));
 
-        TextView sub = text(who + " acil yardım istiyor", 20, false);
+        TextView sub = text(who + L.s(" acil yardım istiyor", " needs help now"), 20, false);
         sub.setPadding(0, dp(8), 0, dp(40));
         root.addView(sub);
 
         Button stop = new Button(this);
         stop.setAllCaps(false);
-        stop.setText("DURDUR");
+        stop.setText(L.s("DURDUR", "STOP"));
         stop.setTextSize(24);
         stop.setTypeface(Typeface.DEFAULT_BOLD);
         stop.setTextColor(0xFFB91C1C);

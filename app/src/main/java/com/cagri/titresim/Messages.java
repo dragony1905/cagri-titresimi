@@ -186,8 +186,7 @@ final class Messages {
         if (e == null && !sp.getBoolean(KEY_MSG_ALL, false)) return;
         if (CallReceiver.isRinging()) return; // arama çalarken araya girme
 
-        int p = e != null ? e.pattern : 0;
-        boolean strong = e != null && e.strong;
-        CallReceiver.vibrate(c, Patterns.message(p), strong);
+        Vibe v = e != null ? e.msg : Entry.defaults(sp).msg;
+        CallReceiver.vibrate(c, Patterns.message(v));
     }
 }

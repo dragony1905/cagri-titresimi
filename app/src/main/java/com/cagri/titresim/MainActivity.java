@@ -3,11 +3,7 @@ package com.cagri.titresim;
 import android.Manifest;
 import android.app.Activity;
 import android.app.AlertDialog;
-import android.app.PendingIntent;
-import android.content.BroadcastReceiver;
-import android.content.Context;
 import android.content.Intent;
-import android.content.IntentFilter;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.content.res.ColorStateList;
@@ -16,6 +12,9 @@ import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.RippleDrawable;
+import android.media.Ringtone;
+import android.media.RingtoneManager;
+import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
@@ -25,13 +24,16 @@ import android.provider.Settings;
 import android.text.InputType;
 import android.view.Gravity;
 import android.view.View;
+import android.widget.AdapterView;
+import android.widget.ArrayAdapter;
 import android.widget.Button;
-import android.widget.CheckBox;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.RadioButton;
 import android.widget.RadioGroup;
 import android.widget.ScrollView;
+import android.widget.SeekBar;
+import android.widget.Spinner;
 import android.widget.Switch;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -40,11 +42,9 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.text.SimpleDateFormat;
-import java.util.Date;
-
-import java.security.SecureRandom;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Date;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
@@ -55,7 +55,7 @@ public class MainActivity extends Activity {
     private static final int REQ_PICK = 100;
     private static final int REQ_PERM = 101;
     private static final int REQ_EMG = 102;
-    private static final String ACTION_SMS_SENT = "com.cagri.titresim.SMS_SENT";
+    private static final int REQ_SOUND = 103;
 
     private static final int COL_BG = 0xFF0F1226;
     private static final int COL_CARD = 0xFF1A1F3D;
@@ -70,7 +70,6 @@ public class MainActivity extends Activity {
             0xFF7C5CFF, 0xFF22D3EE, 0xFFF472B6, 0xFFFBBF24, 0xFF34D399, 0xFFFB923C
     };
 
-    private static final String[] AFTER_LABELS = {"Kapalı", "10 saniye", "30 saniye", "1 dakika", "5 dakika"};
     private static final int[] AFTER_MS = {0, 10000, 30000, 60000, 300000};
 
     private SharedPreferences sp;
@@ -83,11 +82,13 @@ public class MainActivity extends Activity {
     private Button btnCreate;
     private Button btnJoin;
     private Button btnUnpair;
+    private Button alarmSoundBtn; // açık "Alarm ayarları" penceresindeki ses düğmesi
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         sp = getSharedPreferences(CallReceiver.PREFS, MODE_PRIVATE);
+        L.init(this);
 
         ScrollView scroll = new ScrollView(this);
         scroll.setBackgroundColor(COL_BG);
@@ -100,10 +101,10 @@ public class MainActivity extends Activity {
 
         // Başlık
         root.addView(tv("📳", 40, COL_TEXT, false));
-        root.addView(tv("Çağrı Titreşimi", 28, COL_TEXT, true));
+        root.addView(tv("Buzzly", 30, COL_TEXT, true));
 
-        TextView sub = tv("Seçtiğin kişiler aradığında telefon, sessiz modda bile titresin.",
-                14, COL_MUTED, false);
+        TextView sub = tv(L.s("Kimin aradığını ya da yazdığını, telefona bakmadan titreşimden anla.",
+                "Know who's calling or texting from the vibration alone."), 14, COL_MUTED, false);
         sub.setPadding(0, dp(4), 0, dp(16));
         root.addView(sub);
 
@@ -118,29 +119,39 @@ public class MainActivity extends Activity {
         pillLp.bottomMargin = dp(16);
         root.addView(permPill, pillLp);
 
-        // Ayarlar kartı
+        // ---- Ayarlar kartı ----
         LinearLayout cardSettings = card(root);
-        cardSettings.addView(sectionTitle("Ayarlar"));
-        addSwitch(cardSettings, "Uygulama açık",
-                "Kapatırsan hiçbir aramada titreşim vermez.",
+        cardSettings.addView(sectionTitle(L.s("Ayarlar", "Settings")));
+        addSwitch(cardSettings, L.s("Uygulama açık", "App enabled"),
+                L.s("Kapatırsan hiçbir arama ve mesajda titreşim vermez.",
+                        "When off, no call or message vibrates."),
                 CallReceiver.KEY_ON, true);
-        addSwitch(cardSettings, "Tüm aramalarda titret",
-                "Açıksa listede olmayanlar da titretir (Klasik desen). Listedekiler kendi desenini kullanır.",
+        addSwitch(cardSettings, L.s("Tüm aramalarda titret", "Vibrate for all calls"),
+                L.s("Açıksa listede olmayanlar da varsayılan titreşimle titretir.",
+                        "When on, people not on your list also vibrate with the default vibration."),
                 CallReceiver.KEY_ALL, false);
 
         afterBtn = ghostButton("", v -> showAfterDialog());
         cardSettings.addView(afterBtn, buttonLp());
-        TextView afterDesc = tv("Arama cevaplanmadan biterse (kaçan arama) titreşim bu süre boyunca sürer. "
-                + "Aramayı sen açarsan hemen durur. Aramayı reddedersen de sürebilir.",
+        TextView afterDesc = tv(L.s("Arama cevaplanmadan biterse (kaçan arama) titreşim bu süre boyunca sürer. "
+                        + "Aramayı açarsan hemen durur.",
+                "If a call ends unanswered (missed call), vibration continues for this long. "
+                        + "It stops right away if you answer."),
                 13, COL_MUTED, false);
         afterDesc.setPadding(dp(2), dp(8), 0, 0);
         cardSettings.addView(afterDesc);
         updateAfterButton();
 
-        // Kişiler kartı
+        cardSettings.addView(ghostButton(L.s("Varsayılan titreşim (listede olmayanlar)",
+                "Default vibration (people not on the list)"), v -> showDefaultDialog()), buttonLp());
+        cardSettings.addView(ghostButton(L.s("Dil / Language: ", "Language / Dil: ") + langLabel(),
+                v -> showLanguageDialog()), buttonLp());
+
+        // ---- Kişiler kartı ----
         LinearLayout cardPeople = card(root);
-        cardPeople.addView(sectionTitle("Titreşim verilecek kişiler"));
-        TextView hint = tv("Kişiye dokunarak titreşim desenini ve şiddetini değiştirebilirsin.",
+        cardPeople.addView(sectionTitle(L.s("Titreşim verilecek kişiler", "Your people")));
+        TextView hint = tv(L.s("Kişiye dokunarak arama ve mesaj titreşimini ayrı ayrı ayarla: desen, şiddet, hız.",
+                        "Tap a person to set call and message vibration separately: pattern, strength, speed."),
                 12, COL_MUTED, false);
         hint.setPadding(0, 0, 0, dp(8));
         cardPeople.addView(hint);
@@ -149,7 +160,7 @@ public class MainActivity extends Activity {
         listBox.setOrientation(LinearLayout.VERTICAL);
         cardPeople.addView(listBox);
 
-        Button add = primaryButton("＋  Kişi ekle", v -> {
+        Button add = primaryButton(L.s("＋  Kişi ekle", "＋  Add person"), v -> {
             Intent pick = new Intent(Intent.ACTION_PICK,
                     ContactsContract.CommonDataKinds.Phone.CONTENT_URI);
             startActivityForResult(pick, REQ_PICK);
@@ -157,14 +168,19 @@ public class MainActivity extends Activity {
         LinearLayout.LayoutParams addLp = buttonLp();
         addLp.topMargin = dp(14);
         cardPeople.addView(add, addLp);
-        cardPeople.addView(ghostButton("Ad / numara yazarak ekle", v -> showPatternDialog(null)), buttonLp());
+        cardPeople.addView(ghostButton(L.s("Ad / numara yazarak ekle", "Add by name / number"),
+                v -> showPersonDialog(null)), buttonLp());
 
-        // Acil durum kartı
+        // ---- Acil durum kartı ----
         LinearLayout cardEmg = card(root);
-        cardEmg.addView(sectionTitle("Acil durum eşi"));
-        TextView emgHint = tv("İki kişi uygulamayı kurup bir kodla eşleşir. Kırmızı düğmeye basınca eşinin "
-                + "telefonu, sessizde bile, hem çalar hem titrer ve kilit ekranında uyarı açılır. "
-                + "İki telefonda da internet gerekir. Gerçek acil durumlarda 112'yi ara.", 12, COL_MUTED, false);
+        cardEmg.addView(sectionTitle(L.s("Acil durum eşi", "Emergency partner")));
+        TextView emgHint = tv(L.s("İki kişi uygulamayı kurup bir kodla eşleşir. Kırmızı düğmeye basınca eşinin "
+                        + "telefonu, sessizde bile, hem çalar hem titrer ve kilit ekranında uyarı açılır. "
+                        + "İki telefonda da internet gerekir. Gerçek acil durumlarda 112'yi ara.",
+                "Two people install the app and pair with a code. Pressing the red button makes your partner's "
+                        + "phone ring and vibrate, even on silent, and shows an alert on the lock screen. "
+                        + "Both phones need internet. In a real emergency, call your local emergency number."),
+                12, COL_MUTED, false);
         emgHint.setPadding(0, 0, 0, dp(10));
         cardEmg.addView(emgHint);
 
@@ -172,91 +188,98 @@ public class MainActivity extends Activity {
         emgStatus.setPadding(0, 0, 0, dp(6));
         cardEmg.addView(emgStatus);
 
-        emgSend = dangerButton("🆘  ACİL DURUM", v -> confirmEmergency());
+        emgSend = dangerButton(L.s("🆘  ACİL DURUM", "🆘  EMERGENCY"), v -> confirmEmergency());
         cardEmg.addView(emgSend, buttonLp());
-        btnCreate = primaryButton("Eşleşme kodu oluştur", v -> createCode());
+        btnCreate = primaryButton(L.s("Eşleşme kodu oluştur", "Create pairing code"), v -> createCode());
         cardEmg.addView(btnCreate, buttonLp());
-        btnJoin = ghostButton("Eşinin kodunu gir", v -> joinCode());
+        btnJoin = ghostButton(L.s("Eşinin kodunu gir", "Enter partner's code"), v -> joinCode());
         cardEmg.addView(btnJoin, buttonLp());
-        cardEmg.addView(ghostButton("Adımı değiştir", v -> showNameDialog(null)), buttonLp());
-        cardEmg.addView(ghostButton("Bildirim iznini ver", v -> askEmergencyPermissions()), buttonLp());
-        cardEmg.addView(ghostButton("Sunucu üzerinden kendime test gönder", v ->
-                registered(() -> sendAlert(true))), buttonLp());
-        cardEmg.addView(ghostButton("Alarmı burada dene (internetsiz)", v -> {
+        cardEmg.addView(ghostButton(L.s("🔔  Alarm ayarları (ses, titreşim, süre)",
+                "🔔  Alarm settings (sound, vibration, length)"), v -> showAlarmSettings()), buttonLp());
+        cardEmg.addView(ghostButton(L.s("Adımı değiştir", "Change my name"), v -> showNameDialog(null)), buttonLp());
+        cardEmg.addView(ghostButton(L.s("Bildirim iznini ver", "Allow notifications"),
+                v -> askEmergencyPermissions()), buttonLp());
+        cardEmg.addView(ghostButton(L.s("Sunucu üzerinden kendime test gönder", "Send a test to myself via server"),
+                v -> registered(() -> sendAlert(true))), buttonLp());
+        cardEmg.addView(ghostButton(L.s("Alarmı burada dene (internetsiz)", "Try the alarm here (offline)"), v -> {
             Emergency.alert(this, "Test");
             startActivity(new Intent(this, AlertActivity.class).putExtra("who", "Test"));
         }), buttonLp());
-        btnUnpair = ghostButton("Eşleşmeyi kaldır", v -> confirmUnpair());
+        btnUnpair = ghostButton(L.s("Eşleşmeyi kaldır", "Unpair"), v -> confirmUnpair());
         cardEmg.addView(btnUnpair, buttonLp());
 
-        // Mesajlar kartı (yalnızca tam sürüm)
+        // ---- Mesajlar kartı (yalnızca tam sürüm) ----
         if (BuildConfig.FULL) {
-        LinearLayout cardMsg = card(root);
-        cardMsg.addView(sectionTitle("Mesajlar"));
-        addSwitch(cardMsg, "Mesajlarda titret",
-                "Listedeki kişiler yazınca kendi desenleriyle kısa titreşim verir.",
-                Messages.KEY_MSG_ON, true);
-        addSwitch(cardMsg, "SMS",
-                "Kısa mesajları dinler. Gönderen numara listedeki kişiyle eşleşmeli.",
-                Messages.KEY_SMS, true);
-        addSwitch(cardMsg, "Tüm mesajlarda titret",
-                "Açıksa listede olmayanlar da titretir (Klasik desen).",
-                Messages.KEY_MSG_ALL, false);
+            LinearLayout cardMsg = card(root);
+            cardMsg.addView(sectionTitle(L.s("Mesajlar", "Messages")));
+            addSwitch(cardMsg, L.s("Mesajlarda titret", "Vibrate for messages"),
+                    L.s("Listedeki kişiler yazınca kendi mesaj titreşimleriyle titrer.",
+                            "When people on your list text you, their message vibration plays."),
+                    Messages.KEY_MSG_ON, true);
+            addSwitch(cardMsg, "SMS",
+                    L.s("Kısa mesajları dinler. Gönderen numara listedeki kişiyle eşleşmeli.",
+                            "Listens to SMS. The sender's number must match someone on your list."),
+                    Messages.KEY_SMS, true);
+            addSwitch(cardMsg, L.s("Tüm mesajlarda titret", "Vibrate for all messages"),
+                    L.s("Açıksa listede olmayanlar da varsayılan titreşimle titretir.",
+                            "When on, everyone else vibrates with the default vibration."),
+                    Messages.KEY_MSG_ALL, false);
 
-        TextView appsTitle = sectionTitle("Mesaj uygulamaları");
-        appsTitle.setPadding(0, dp(8), 0, dp(4));
-        cardMsg.addView(appsTitle);
-        for (int i = 0; i < Messages.APP_NAMES.length; i++) {
-            addAppSwitch(cardMsg, Messages.APP_NAMES[i], Messages.APP_PKGS[i]);
-        }
-
-        notifStatus = tv("", 13, COL_MUTED, true);
-        notifStatus.setPadding(0, dp(12), 0, 0);
-        cardMsg.addView(notifStatus);
-        cardMsg.addView(ghostButton("Bildirim erişimini aç", v -> {
-            try {
-                startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS));
-            } catch (Exception ex) {
-                Toast.makeText(this, "Ayarlar açılamadı", Toast.LENGTH_SHORT).show();
+            TextView appsTitle = sectionTitle(L.s("Mesaj uygulamaları", "Messaging apps"));
+            appsTitle.setPadding(0, dp(8), 0, dp(4));
+            cardMsg.addView(appsTitle);
+            for (int i = 0; i < Messages.APP_NAMES.length; i++) {
+                addAppSwitch(cardMsg, Messages.APP_NAMES[i], Messages.APP_PKGS[i]);
             }
-        }), buttonLp());
-        cardMsg.addView(ghostButton("Ayar gri mi? Uygulama bilgisini aç", v -> {
-            Intent i = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
-            i.setData(android.net.Uri.parse("package:" + getPackageName()));
-            startActivity(i);
-        }), buttonLp());
-        cardMsg.addView(primaryButton("Son mesaj bildirimlerini gör", v -> showRecentDialog()), buttonLp());
-        TextView msgNote = tv("Uygulama mesajları bildirimden okunur, bu yüzden bildirim erişimi gerekir. "
-                + "Android 13 ve üstünde APK'yı dışarıdan kurduysan seçenek gri olabilir: "
-                + "Uygulama bilgisi → sağ üstte ⋮ → \"Kısıtlanmış ayarlara izin ver\", sonra tekrar dene. "
-                + "Eşleşme bildirimdeki ada göre yapılır, kişi adı rehberdekiyle aynı olmalı. "
-                + "Grup mesajları eşleşmez.", 12, COL_MUTED, false);
-        msgNote.setPadding(dp(2), dp(10), 0, 0);
-        cardMsg.addView(msgNote);
+
+            notifStatus = tv("", 13, COL_MUTED, true);
+            notifStatus.setPadding(0, dp(12), 0, 0);
+            cardMsg.addView(notifStatus);
+            cardMsg.addView(ghostButton(L.s("Bildirim erişimini aç", "Open notification access"), v -> {
+                try {
+                    startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS));
+                } catch (Exception ex) {
+                    toast(L.s("Ayarlar açılamadı", "Couldn't open settings"));
+                }
+            }), buttonLp());
+            cardMsg.addView(ghostButton(L.s("Ayar gri mi? Uygulama bilgisini aç", "Setting greyed out? Open app info"),
+                    v -> openAppInfo()), buttonLp());
+            cardMsg.addView(primaryButton(L.s("Son mesaj bildirimlerini gör", "See recent message notifications"),
+                    v -> showRecentDialog()), buttonLp());
+            TextView msgNote = tv(L.s("Uygulama mesajları bildirimden okunur, bu yüzden bildirim erişimi gerekir. "
+                            + "Android 13 ve üstünde seçenek gri olabilir: Uygulama bilgisi → sağ üstte ⋮ → "
+                            + "\"Kısıtlanmış ayarlara izin ver\", sonra tekrar dene. Grup mesajları eşleşmez.",
+                    "App messages are read from notifications, so notification access is needed. "
+                            + "On Android 13+ the option may be greyed out: App info → ⋮ (top right) → "
+                            + "\"Allow restricted settings\", then try again. Group messages don't match."),
+                    12, COL_MUTED, false);
+            msgNote.setPadding(dp(2), dp(10), 0, 0);
+            cardMsg.addView(msgNote);
         }
 
-        // Araçlar kartı
+        // ---- Araçlar kartı ----
         LinearLayout cardTools = card(root);
-        cardTools.addView(sectionTitle("Araçlar"));
-        cardTools.addView(ghostButton("Test titreşimi", v -> {
+        cardTools.addView(sectionTitle(L.s("Araçlar", "Tools")));
+        cardTools.addView(ghostButton(L.s("Test titreşimi", "Test vibration"), v -> {
             if (!CallReceiver.vibrate(this, new long[]{0, 700, 300, 700})) {
-                Toast.makeText(this, "Bu cihazda titreşim motoru yok", Toast.LENGTH_SHORT).show();
+                toast(L.s("Bu cihazda titreşim motoru yok", "This device has no vibration motor"));
             }
         }), buttonLp());
-        cardTools.addView(ghostButton("Titreşimi durdur", v -> {
+        cardTools.addView(ghostButton(L.s("Titreşimi durdur", "Stop vibration"), v -> {
             CallReceiver.stop(this);
-            Toast.makeText(this, "Titreşim durduruldu", Toast.LENGTH_SHORT).show();
+            toast(L.s("Titreşim durduruldu", "Vibration stopped"));
         }), buttonLp());
-        cardTools.addView(ghostButton("Pil kısıtlamasını kaldır", v ->
-                startActivity(new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))),
-                buttonLp());
+        cardTools.addView(ghostButton(L.s("Pil kısıtlamasını kaldır", "Disable battery restrictions"), v ->
+                startActivity(new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))), buttonLp());
 
         // Alt not
-        TextView note = tv("Titreşim alarm olarak verilir, bu yüzden sessiz modda da çalışması beklenir. "
-                + "Bazı telefonlarda (Xiaomi, Huawei, Samsung vb.) uygulamayı pil kısıtlamasından "
-                + "muaf tutman ve otomatik başlatmaya izin vermen gerekebilir. "
-                + "Kişi bazlı mod için izinler şart, çünkü arayan numarayı görmek için "
-                + "arama kaydı izni gerekir.", 12, COL_MUTED, false);
+        TextView note = tv(L.s("Titreşim alarm olarak verilir, bu yüzden sessiz modda da çalışması beklenir. "
+                        + "Bazı telefonlarda (Xiaomi, Huawei, Samsung vb.) uygulamayı pil kısıtlamasından muaf "
+                        + "tutman ve otomatik başlatmaya izin vermen gerekebilir.",
+                "Vibration is played as an alarm, so it should work on silent too. On some phones "
+                        + "(Xiaomi, Huawei, Samsung, etc.) you may need to disable battery restrictions "
+                        + "and allow auto-start."),
+                12, COL_MUTED, false);
         note.setPadding(dp(4), dp(4), dp(4), 0);
         root.addView(note);
 
@@ -289,9 +312,16 @@ public class MainActivity extends Activity {
     @SuppressWarnings("deprecation")
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
-        if (requestCode != REQ_PICK || resultCode != RESULT_OK || data == null || data.getData() == null) {
+        if (resultCode != RESULT_OK || data == null) return;
+
+        if (requestCode == REQ_SOUND) {
+            Uri u = data.getParcelableExtra(RingtoneManager.EXTRA_RINGTONE_PICKED_URI);
+            sp.edit().putString(Emergency.KEY_SOUND, u == null ? "" : u.toString()).apply();
+            if (alarmSoundBtn != null) alarmSoundBtn.setText(soundButtonText());
             return;
         }
+
+        if (requestCode != REQ_PICK || data.getData() == null) return;
         String[] cols = {
                 ContactsContract.CommonDataKinds.Phone.NUMBER,
                 ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME
@@ -318,14 +348,14 @@ public class MainActivity extends Activity {
 
                 String rawToEdit;
                 if (existingRaw == null) {
-                    rawToEdit = new Entry(name == null ? "" : name.trim(), num.trim(), 0, false).serialize();
+                    rawToEdit = Entry.blank(name == null ? "" : name.trim(), num.trim()).serialize();
                     copy.add(rawToEdit);
                     sp.edit().putStringSet(CallReceiver.KEY_LIST, copy).apply();
                 } else {
                     rawToEdit = existingRaw;
                 }
                 refreshList();
-                showPatternDialog(rawToEdit);
+                showPersonDialog(rawToEdit);
             }
         }
     }
@@ -341,8 +371,8 @@ public class MainActivity extends Activity {
         Collections.sort(items);
 
         if (items.isEmpty()) {
-            TextView empty = tv("Henüz kişi eklenmedi.\nAşağıdan rehberden seçebilirsin.",
-                    14, COL_MUTED, false);
+            TextView empty = tv(L.s("Henüz kişi eklenmedi.\nAşağıdan rehberden seçebilirsin.",
+                    "No one added yet.\nPick someone from your contacts below."), 14, COL_MUTED, false);
             empty.setPadding(0, dp(4), 0, dp(4));
             listBox.addView(empty);
             return;
@@ -358,7 +388,7 @@ public class MainActivity extends Activity {
             row.setPadding(0, dp(6), 0, dp(6));
             row.setBackground(new RippleDrawable(ColorStateList.valueOf(0x22FFFFFF),
                     null, round(0xFFFFFFFF, 12)));
-            row.setOnClickListener(v -> showPatternDialog(raw));
+            row.setOnClickListener(v -> showPersonDialog(raw));
 
             // Avatar
             String initial = shown.isEmpty() ? "#"
@@ -372,7 +402,7 @@ public class MainActivity extends Activity {
             avatar.setBackground(circle);
             row.addView(avatar, new LinearLayout.LayoutParams(dp(44), dp(44)));
 
-            // Ad, numara ve titreşim
+            // Ad, numara ve titreşimler
             LinearLayout col = new LinearLayout(this);
             col.setOrientation(LinearLayout.VERTICAL);
             col.setPadding(dp(12), 0, dp(8), 0);
@@ -380,8 +410,8 @@ public class MainActivity extends Activity {
             if (!e.name.trim().isEmpty() && !e.number.isEmpty()) {
                 col.addView(tv(e.number, 13, COL_MUTED, false));
             }
-            col.addView(tv("Titreşim: " + Patterns.NAMES[e.pattern] + (e.strong ? " · Güçlü" : ""),
-                    12, COL_ACCENT2, false));
+            col.addView(tv("📞 " + e.call.label(), 12, COL_ACCENT2, false));
+            if (BuildConfig.FULL) col.addView(tv("💬 " + e.msg.label(), 12, COL_OK, false));
             row.addView(col, new LinearLayout.LayoutParams(
                     0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
 
@@ -400,119 +430,385 @@ public class MainActivity extends Activity {
         }
     }
 
-    // ---- Kişiye özel titreşim penceresi ----
+    // ---- Titreşim düzenleyici (desen, şiddet, hız) ----
 
-    private void showPatternDialog(String raw) {
-        Entry e = raw == null ? new Entry("", "", 0, false) : Entry.parse(raw);
-        int[] chosen = {e.pattern};
+    /**
+     * Pencereye bir titreşim ayarı bölümü ekler. h[0] her değişiklikte güncellenir,
+     * onChange (boş olabilir) çağrılır ve titreşim kısaca denenir.
+     */
+    private void vibeSection(LinearLayout box, String title, Vibe[] h, Runnable onChange) {
+        TextView t = tv(title, 16, COL_TEXT, true);
+        t.setPadding(0, dp(16), 0, dp(6));
+        box.addView(t);
 
+        // Desen
+        box.addView(tv(L.s("Desen", "Pattern"), 12, COL_MUTED, false));
+        Spinner spin = new Spinner(this);
+        ArrayAdapter<String> ad = new ArrayAdapter<>(this,
+                android.R.layout.simple_spinner_item, Patterns.names());
+        ad.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        spin.setAdapter(ad);
+        spin.setSelection(h[0].pattern, false);
+        spin.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
+            @Override
+            public void onItemSelected(AdapterView<?> parent, View view, int pos, long id) {
+                if (pos == h[0].pattern) return; // açılırken tetiklenmesin
+                h[0] = h[0].withPattern(pos);
+                changed(onChange, h[0]);
+            }
+
+            @Override
+            public void onNothingSelected(AdapterView<?> parent) {
+            }
+        });
+        box.addView(spin);
+
+        // Şiddet
+        TextView lvl = tv(levelText(h[0].level), 12, COL_MUTED, false);
+        lvl.setPadding(0, dp(10), 0, 0);
+        box.addView(lvl);
+        SeekBar sb = new SeekBar(this);
+        sb.setMin(10);
+        sb.setMax(100);
+        sb.setProgress(h[0].level);
+        sb.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override
+            public void onProgressChanged(SeekBar s, int p, boolean fromUser) {
+                lvl.setText(levelText(p));
+            }
+
+            @Override
+            public void onStartTrackingTouch(SeekBar s) {
+            }
+
+            @Override
+            public void onStopTrackingTouch(SeekBar s) {
+                h[0] = h[0].withLevel(s.getProgress());
+                changed(onChange, h[0]);
+            }
+        });
+        box.addView(sb);
+
+        // Hız
+        TextView spd = tv(L.s("Hız", "Speed"), 12, COL_MUTED, false);
+        spd.setPadding(0, dp(10), 0, 0);
+        box.addView(spd);
+        RadioGroup rg = new RadioGroup(this);
+        rg.setOrientation(RadioGroup.HORIZONTAL);
+        for (int i = 0; i < 3; i++) {
+            RadioButton rb = new RadioButton(this);
+            rb.setId(2000 + i);
+            rb.setText(Patterns.speedName(i));
+            rb.setPadding(0, 0, dp(14), 0);
+            rg.addView(rb);
+        }
+        rg.check(2000 + h[0].speed);
+        rg.setOnCheckedChangeListener((g, id) -> {
+            h[0] = h[0].withSpeed(id - 2000);
+            changed(onChange, h[0]);
+        });
+        box.addView(rg);
+
+        box.addView(ghostButton(L.s("▶  Dene", "▶  Try it"), v -> CallReceiver.preview(this, h[0])), buttonLp());
+    }
+
+    private void changed(Runnable onChange, Vibe v) {
+        if (onChange != null) onChange.run();
+        CallReceiver.preview(this, v);
+    }
+
+    private String levelText(int level) {
+        return L.s("Şiddet: %" + level, "Strength: " + level + "%");
+    }
+
+    private void addAmplitudeNote(LinearLayout box) {
+        if (CallReceiver.hasAmplitudeControl(this)) return;
+        TextView n = tv(L.s("Not: Bu telefon titreşim şiddetini ayarlamayı desteklemiyor; desen ve hız yine çalışır.",
+                        "Note: This phone doesn't support vibration strength; pattern and speed still work."),
+                12, COL_WARN, false);
+        n.setPadding(0, dp(10), 0, 0);
+        box.addView(n);
+    }
+
+    private LinearLayout dialogBox() {
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
-        box.setPadding(dp(24), dp(8), dp(24), 0);
+        box.setPadding(dp(24), dp(8), dp(24), dp(8));
+        return box;
+    }
 
-        EditText nameEt = new EditText(this);
-        // Kayıtlı ad "WhatsApp adı;Instagram adı" biçiminde tutulur
-        String[] nameParts = e.name.split(";", 2);
-        nameEt.setHint("WhatsApp / rehber adı");
-        nameEt.setText(nameParts[0].trim());
-        nameEt.setSingleLine(true);
-        nameEt.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_WORDS);
-        nameEt.setTextColor(COL_TEXT);
-        nameEt.setHintTextColor(COL_MUTED);
-        box.addView(nameEt);
-
-        EditText instaEt = new EditText(this);
-        instaEt.setHint("Instagram adı (varsa)");
-        instaEt.setText(nameParts.length > 1 ? nameParts[1].trim() : "");
-        instaEt.setSingleLine(true);
-        instaEt.setInputType(InputType.TYPE_CLASS_TEXT);
-        instaEt.setTextColor(COL_TEXT);
-        instaEt.setHintTextColor(COL_MUTED);
-        box.addView(instaEt);
-
-        EditText numEt = new EditText(this);
-        numEt.setHint("Numara (arama ve SMS için)");
-        numEt.setText(e.number);
-        numEt.setSingleLine(true);
-        numEt.setInputType(InputType.TYPE_CLASS_PHONE);
-        numEt.setTextColor(COL_TEXT);
-        numEt.setHintTextColor(COL_MUTED);
-        box.addView(numEt);
-
-        TextView nameHint = tv("Mesajlarda kişi, bildirimdeki adla eşleşir. WhatsApp'ta rehberdeki adı, "
-                + "Instagram'da mesajda görünen adı ya da kullanıcı adını aynen yaz. "
-                + "Arama ve SMS numarayla eşleşir; ad ya da numaradan biri boş olabilir.",
-                12, COL_MUTED, false);
-        nameHint.setPadding(0, dp(6), 0, dp(14));
-        box.addView(nameHint);
-
-        TextView hint = tv("Bir desen seçince titreşimi hemen deneyebilirsin.", 13, COL_MUTED, false);
-        hint.setPadding(0, 0, 0, dp(8));
-        box.addView(hint);
-
-        RadioGroup group = new RadioGroup(this);
-        for (int i = 0; i < Patterns.COUNT; i++) {
-            RadioButton rb = new RadioButton(this);
-            rb.setId(1000 + i);
-            rb.setText(Patterns.NAMES[i]);
-            rb.setTextSize(16);
-            rb.setPadding(dp(8), dp(10), 0, dp(10));
-            group.addView(rb);
-        }
-        group.check(1000 + e.pattern);
-        box.addView(group);
-
-        CheckBox strong = new CheckBox(this);
-        strong.setText("Güçlü titreşim (maksimum şiddet)");
-        strong.setChecked(e.strong);
-        box.addView(strong);
-
-        // Dinleyiciler, ilk seçim yapıldıktan sonra bağlanır; pencere açılırken titremesin
-        group.setOnCheckedChangeListener((g, id) -> {
-            chosen[0] = id - 1000;
-            CallReceiver.preview(this, chosen[0], strong.isChecked());
-        });
-        strong.setOnCheckedChangeListener((b, c) ->
-                CallReceiver.preview(this, chosen[0], c));
-
+    private ScrollView scrollOf(LinearLayout box) {
         ScrollView sv = new ScrollView(this);
         sv.addView(box);
+        return sv;
+    }
 
+    // ---- Kişi penceresi ----
+
+    private void showPersonDialog(String raw) {
+        Entry e = raw == null ? Entry.blank("", "") : Entry.parse(raw);
+        Vibe[] callH = {e.call};
+        Vibe[] msgH = {e.msg};
+
+        LinearLayout box = dialogBox();
+
+        // Kayıtlı ad "WhatsApp adı;Instagram adı" biçiminde tutulur
+        String[] nameParts = e.name.split(";", 2);
+        EditText nameEt = styledField(L.s("WhatsApp / rehber adı", "WhatsApp / contact name"),
+                nameParts[0].trim(), InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_WORDS);
+        box.addView(nameEt);
+        EditText instaEt = null;
+        if (BuildConfig.FULL) {
+            instaEt = styledField(L.s("Instagram adı (varsa)", "Instagram name (optional)"),
+                    nameParts.length > 1 ? nameParts[1].trim() : "", InputType.TYPE_CLASS_TEXT);
+            box.addView(instaEt);
+        }
+        EditText numEt = styledField(L.s("Numara (arama ve SMS için)", "Phone number (for calls and SMS)"),
+                e.number, InputType.TYPE_CLASS_PHONE);
+        box.addView(numEt);
+
+        if (BuildConfig.FULL) {
+            TextView nameHint = tv(L.s("Mesajlarda kişi, bildirimdeki adla eşleşir. WhatsApp'ta rehberdeki adı, "
+                            + "Instagram'da mesajda görünen adı ya da kullanıcı adını yaz.",
+                    "In messages, people are matched by the name in the notification. Use the contact name "
+                            + "for WhatsApp and the display name or username for Instagram."),
+                    12, COL_MUTED, false);
+            nameHint.setPadding(0, dp(6), 0, 0);
+            box.addView(nameHint);
+        }
+
+        vibeSection(box, L.s("📞  Arama titreşimi", "📞  Call vibration"), callH, null);
+        if (BuildConfig.FULL) {
+            vibeSection(box, L.s("💬  Mesaj titreşimi", "💬  Message vibration"), msgH, null);
+        }
+        addAmplitudeNote(box);
+
+        final EditText instaF = instaEt;
         String who = e.name.trim().isEmpty() ? e.number : e.name.trim().replace(";", " · ");
         new AlertDialog.Builder(this)
-                .setTitle(raw == null ? "Yeni kişi" : who + " için titreşim")
-                .setView(sv)
-                .setPositiveButton("Kaydet", (d, w) -> {
-                    String n1 = nameEt.getText().toString().replace("::", ":").replace(";", " ").trim();
-                    String n2 = instaEt.getText().toString().replace("::", ":").replace(";", " ").trim();
+                .setTitle(raw == null ? L.s("Yeni kişi", "New person") : who)
+                .setView(scrollOf(box))
+                .setPositiveButton(L.s("Kaydet", "Save"), (d, w) -> {
+                    String n1 = clean(nameEt.getText().toString());
+                    String n2 = instaF == null
+                            ? (nameParts.length > 1 ? clean(nameParts[1]) : "")
+                            : clean(instaF.getText().toString());
                     String number = numEt.getText().toString().replace("::", ":").trim();
                     String name = n1.isEmpty() ? n2 : (n2.isEmpty() ? n1 : n1 + ";" + n2);
                     if (name.isEmpty() && number.isEmpty()) {
-                        Toast.makeText(this, "Ad ya da numara yazmalısın", Toast.LENGTH_SHORT).show();
+                        toast(L.s("Ad ya da numara yazmalısın", "Enter a name or a number"));
                         return;
                     }
                     Set<String> copy = new HashSet<>();
                     Set<String> saved = sp.getStringSet(CallReceiver.KEY_LIST, null);
                     if (saved != null) copy.addAll(saved);
                     if (raw != null) copy.remove(raw);
-                    copy.add(new Entry(name, number, chosen[0], strong.isChecked()).serialize());
+                    copy.add(new Entry(name, number, callH[0], msgH[0]).serialize());
                     sp.edit().putStringSet(CallReceiver.KEY_LIST, copy).apply();
                     refreshList();
                 })
-                .setNegativeButton("İptal", null)
+                .setNegativeButton(L.s("İptal", "Cancel"), null)
                 .setOnDismissListener(dlg -> CallReceiver.stop(this))
                 .show();
     }
 
+    private static String clean(String s) {
+        return s.replace("::", ":").replace(";", " ").trim();
+    }
+
+    // ---- Varsayılan titreşim (listede olmayanlar) ----
+
+    private void showDefaultDialog() {
+        Entry def = Entry.defaults(sp);
+        Vibe[] callH = {def.call};
+        Vibe[] msgH = {def.msg};
+        LinearLayout box = dialogBox();
+        TextView info = tv(L.s("\"Tüm aramalarda titret\" ya da \"Tüm mesajlarda titret\" açıkken listende "
+                        + "olmayanlar bu titreşimi kullanır.",
+                "When \"Vibrate for all calls\" or \"Vibrate for all messages\" is on, people not on your "
+                        + "list use this vibration."), 13, COL_MUTED, false);
+        box.addView(info);
+        vibeSection(box, L.s("📞  Arama titreşimi", "📞  Call vibration"), callH, null);
+        if (BuildConfig.FULL) {
+            vibeSection(box, L.s("💬  Mesaj titreşimi", "💬  Message vibration"), msgH, null);
+        }
+        addAmplitudeNote(box);
+        new AlertDialog.Builder(this)
+                .setTitle(L.s("Varsayılan titreşim", "Default vibration"))
+                .setView(scrollOf(box))
+                .setPositiveButton(L.s("Kaydet", "Save"), (d, w) ->
+                        sp.edit().putString(Entry.KEY_DEFAULT,
+                                Entry.blank("", "").withVibes(callH[0], msgH[0]).serialize()).apply())
+                .setNegativeButton(L.s("İptal", "Cancel"), null)
+                .setOnDismissListener(dlg -> CallReceiver.stop(this))
+                .show();
+    }
+
+    // ---- Dil ----
+
+    private String langLabel() {
+        String l = sp.getString(L.KEY_LANG, "");
+        if ("tr".equals(l)) return "Türkçe";
+        if ("en".equals(l)) return "English";
+        return L.s("Otomatik", "Automatic");
+    }
+
+    private void showLanguageDialog() {
+        String[] codes = {"", "tr", "en"};
+        String[] labels = {L.s("Otomatik (telefonun dili)", "Automatic (phone language)"), "Türkçe", "English"};
+        String cur = sp.getString(L.KEY_LANG, "");
+        int idx = 0;
+        for (int i = 0; i < codes.length; i++) {
+            if (codes[i].equals(cur)) idx = i;
+        }
+        new AlertDialog.Builder(this)
+                .setTitle(L.s("Dil", "Language"))
+                .setSingleChoiceItems(labels, idx, (d, which) -> {
+                    sp.edit().putString(L.KEY_LANG, codes[which]).apply();
+                    d.dismiss();
+                    L.init(this);
+                    recreate();
+                })
+                .setNegativeButton(L.s("İptal", "Cancel"), null)
+                .show();
+    }
+
+    // ---- Alarm ayarları (acil durum) ----
+
+    private String soundButtonText() {
+        return "🔔  " + Emergency.soundTitle(this, sp.getString(Emergency.KEY_SOUND, ""));
+    }
+
+    private void showAlarmSettings() {
+        LinearLayout box = dialogBox();
+
+        TextView info = tv(L.s("Eşin acil durum gönderdiğinde bu telefonda çalacak alarm.",
+                "The alarm this phone plays when your partner sends an emergency."), 13, COL_MUTED, false);
+        box.addView(info);
+
+        // Ses
+        TextView st = tv(L.s("Alarm sesi", "Alarm sound"), 16, COL_TEXT, true);
+        st.setPadding(0, dp(14), 0, dp(4));
+        box.addView(st);
+        alarmSoundBtn = ghostButton(soundButtonText(), v -> pickSound());
+        box.addView(alarmSoundBtn, buttonLp());
+
+        // Ses seviyesi
+        TextView vol = tv(volumeText(Emergency.volume(sp)), 12, COL_MUTED, false);
+        vol.setPadding(0, dp(10), 0, 0);
+        box.addView(vol);
+        SeekBar vb = new SeekBar(this);
+        vb.setMin(10);
+        vb.setMax(100);
+        vb.setProgress(Emergency.volume(sp));
+        vb.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override
+            public void onProgressChanged(SeekBar s, int p, boolean fromUser) {
+                vol.setText(volumeText(p));
+            }
+
+            @Override
+            public void onStartTrackingTouch(SeekBar s) {
+            }
+
+            @Override
+            public void onStopTrackingTouch(SeekBar s) {
+                sp.edit().putInt(Emergency.KEY_VOLUME, s.getProgress()).apply();
+            }
+        });
+        box.addView(vb);
+        box.addView(ghostButton(L.s("▶  Sesi dene (4 sn)", "▶  Test sound (4 s)"), v -> testSound()), buttonLp());
+
+        // Titreşim
+        Vibe[] h = {Emergency.vibe(sp)};
+        vibeSection(box, L.s("Alarm titreşimi", "Alarm vibration"), h,
+                () -> sp.edit().putString(Emergency.KEY_VIBE, h[0].pack()).apply());
+        addAmplitudeNote(box);
+
+        // Süre
+        TextView dt = tv(L.s("Alarm süresi (DURDUR'a basılmazsa)", "Alarm length (if STOP isn't pressed)"),
+                16, COL_TEXT, true);
+        dt.setPadding(0, dp(16), 0, dp(4));
+        box.addView(dt);
+        RadioGroup rg = new RadioGroup(this);
+        rg.setOrientation(RadioGroup.HORIZONTAL);
+        for (int i = 0; i < Emergency.MINUTES.length; i++) {
+            RadioButton rb = new RadioButton(this);
+            rb.setId(3000 + i);
+            rb.setText(Emergency.MINUTES[i] + L.s(" dk", " min"));
+            rb.setPadding(0, 0, dp(12), 0);
+            rg.addView(rb);
+            if (Emergency.MINUTES[i] == Emergency.minutes(sp)) rg.check(3000 + i);
+        }
+        rg.setOnCheckedChangeListener((g, id) ->
+                sp.edit().putInt(Emergency.KEY_MINUTES, Emergency.MINUTES[id - 3000]).apply());
+        box.addView(rg);
+
+        new AlertDialog.Builder(this)
+                .setTitle(L.s("Alarm ayarları", "Alarm settings"))
+                .setView(scrollOf(box))
+                .setPositiveButton(L.s("Tamam", "Done"), null)
+                .setOnDismissListener(dlg -> {
+                    alarmSoundBtn = null;
+                    CallReceiver.stop(this);
+                })
+                .show();
+    }
+
+    private String volumeText(int v) {
+        return L.s("Ses seviyesi: %" + v, "Volume: " + v + "%");
+    }
+
+    @SuppressWarnings("deprecation")
+    private void pickSound() {
+        Intent i = new Intent(RingtoneManager.ACTION_RINGTONE_PICKER);
+        i.putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE, RingtoneManager.TYPE_ALARM | RingtoneManager.TYPE_RINGTONE);
+        i.putExtra(RingtoneManager.EXTRA_RINGTONE_TITLE, L.s("Alarm sesi", "Alarm sound"));
+        i.putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_DEFAULT, true);
+        i.putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT, false);
+        i.putExtra(RingtoneManager.EXTRA_RINGTONE_DEFAULT_URI,
+                RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM));
+        i.putExtra(RingtoneManager.EXTRA_RINGTONE_EXISTING_URI,
+                Emergency.soundUri(sp.getString(Emergency.KEY_SOUND, "")));
+        try {
+            startActivityForResult(i, REQ_SOUND);
+        } catch (Exception e) {
+            toast(L.s("Ses seçici açılamadı", "Couldn't open the sound picker"));
+        }
+    }
+
+    private void testSound() {
+        Ringtone r = RingtoneManager.getRingtone(this, Emergency.soundUri(sp.getString(Emergency.KEY_SOUND, "")));
+        if (r == null) {
+            toast(L.s("Ses çalınamadı", "Couldn't play the sound"));
+            return;
+        }
+        int old = Emergency.applyVolume(this, Emergency.volume(sp));
+        r.setAudioAttributes(Emergency.alarmAttrs());
+        r.play();
+        new Handler(Looper.getMainLooper()).postDelayed(() -> {
+            r.stop();
+            Emergency.restoreVolume(this, old);
+        }, 4000);
+    }
+
     // ---- Arama bitince titreşim süresi ----
+
+    private String[] afterLabels() {
+        return new String[]{
+                L.s("Kapalı", "Off"), L.s("10 saniye", "10 seconds"), L.s("30 saniye", "30 seconds"),
+                L.s("1 dakika", "1 minute"), L.s("5 dakika", "5 minutes")
+        };
+    }
 
     private void updateAfterButton() {
         int cur = sp.getInt(CallReceiver.KEY_AFTER, CallReceiver.DEFAULT_AFTER_MS);
-        String label = AFTER_LABELS[0];
+        String[] labels = afterLabels();
+        String label = labels[0];
         for (int i = 0; i < AFTER_MS.length; i++) {
-            if (AFTER_MS[i] == cur) label = AFTER_LABELS[i];
+            if (AFTER_MS[i] == cur) label = labels[i];
         }
-        afterBtn.setText("Arama bitince de titret: " + label);
+        afterBtn.setText(L.s("Arama bitince de titret: ", "Keep vibrating after a call: ") + label);
     }
 
     private void showAfterDialog() {
@@ -522,13 +818,13 @@ public class MainActivity extends Activity {
             if (AFTER_MS[i] == cur) idx = i;
         }
         new AlertDialog.Builder(this)
-                .setTitle("Arama bitince titreşim")
-                .setSingleChoiceItems(AFTER_LABELS, idx, (d, which) -> {
+                .setTitle(L.s("Arama bitince titreşim", "Vibration after a call"))
+                .setSingleChoiceItems(afterLabels(), idx, (d, which) -> {
                     sp.edit().putInt(CallReceiver.KEY_AFTER, AFTER_MS[which]).apply();
                     updateAfterButton();
                     d.dismiss();
                 })
-                .setNegativeButton("İptal", null)
+                .setNegativeButton(L.s("İptal", "Cancel"), null)
                 .show();
     }
 
@@ -540,7 +836,7 @@ public class MainActivity extends Activity {
 
     private String partnerLabel() {
         String n = sp.getString(Server.KEY_PARTNER, "").trim();
-        return n.isEmpty() ? "Eşin" : n;
+        return n.isEmpty() ? L.s("Eşin", "Your partner") : n;
     }
 
     private void toast(String s) {
@@ -558,7 +854,7 @@ public class MainActivity extends Activity {
         if (Build.VERSION.SDK_INT >= 33) {
             requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, REQ_EMG);
         } else {
-            toast("Bu Android sürümünde ek izin gerekmiyor.");
+            toast(L.s("Bu Android sürümünde ek izin gerekmiyor.", "No extra permission needed on this Android version."));
         }
     }
 
@@ -568,25 +864,27 @@ public class MainActivity extends Activity {
         String s;
         int color;
         if (!Server.configured()) {
-            s = "!  Sunucu adresi ayarlanmamış";
+            s = L.s("!  Sunucu adresi ayarlanmamış", "!  Server address is not set");
             color = COL_WARN;
         } else if (paired) {
-            s = "●  Eşleşti: " + partnerLabel();
+            s = L.s("●  Eşleşti: ", "●  Paired with: ") + partnerLabel();
             color = COL_OK;
         } else {
-            s = "Eşleşme yok. Kod oluştur ya da eşinin kodunu gir.";
+            s = L.s("Eşleşme yok. Kod oluştur ya da eşinin kodunu gir.",
+                    "Not paired. Create a code or enter your partner's code.");
             color = COL_MUTED;
         }
         if (!PushService.firebaseReady(this)) {
-            s += "\n!  Bildirim servisi (Firebase) henüz ayarlı değil";
+            s += L.s("\n!  Bildirim servisi (Firebase) henüz ayarlı değil", "\n!  Push service (Firebase) is not set up yet");
             color = COL_WARN;
         }
         if (!hasEmergencyPerms()) {
-            s += "\n!  Bildirim izni eksik, \"Bildirim iznini ver\"e dokun";
+            s += L.s("\n!  Bildirim izni eksik, \"Bildirim iznini ver\"e dokun",
+                    "\n!  Notification permission missing, tap \"Allow notifications\"");
             color = COL_WARN;
         }
         String me = sp.getString(Server.KEY_MY_NAME, "").trim();
-        s += "\nAdın: " + (me.isEmpty() ? "(henüz yok)" : me);
+        s += L.s("\nAdın: ", "\nYour name: ") + (me.isEmpty() ? L.s("(henüz yok)", "(not set)") : me);
         emgStatus.setText(s);
         emgStatus.setTextColor(color);
 
@@ -628,33 +926,27 @@ public class MainActivity extends Activity {
         });
     }
 
-    private LinearLayout dialogBox() {
-        LinearLayout box = new LinearLayout(this);
-        box.setOrientation(LinearLayout.VERTICAL);
-        box.setPadding(dp(24), dp(8), dp(24), 0);
-        return box;
-    }
-
     private void showNameDialog(Runnable after) {
         LinearLayout box = dialogBox();
-        EditText et = styledField("Adın (eşin bunu görecek)", sp.getString(Server.KEY_MY_NAME, ""),
+        EditText et = styledField(L.s("Adın (eşin bunu görecek)", "Your name (your partner will see it)"),
+                sp.getString(Server.KEY_MY_NAME, ""),
                 InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_WORDS);
         box.addView(et);
         new AlertDialog.Builder(this)
-                .setTitle("Adın")
+                .setTitle(L.s("Adın", "Your name"))
                 .setView(box)
-                .setPositiveButton("Kaydet", (d, w) -> {
+                .setPositiveButton(L.s("Kaydet", "Save"), (d, w) -> {
                     String n = et.getText().toString().trim();
                     if (n.length() > 40) n = n.substring(0, 40);
                     if (n.isEmpty()) {
-                        toast("Bir ad yazmalısın");
+                        toast(L.s("Bir ad yazmalısın", "Please enter a name"));
                         return;
                     }
                     sp.edit().putString(Server.KEY_MY_NAME, n).apply();
                     updateEmgStatus();
-                    registered(after != null ? after : () -> toast("Adın kaydedildi"));
+                    registered(after != null ? after : () -> toast(L.s("Adın kaydedildi", "Name saved")));
                 })
-                .setNegativeButton("İptal", null)
+                .setNegativeButton(L.s("İptal", "Cancel"), null)
                 .show();
     }
 
@@ -675,16 +967,18 @@ public class MainActivity extends Activity {
         big.setLetterSpacing(0.15f);
         big.setPadding(0, dp(8), 0, dp(8));
         box.addView(big);
-        TextView info = tv("Bu kodu eşine söyle. O, kendi telefonunda \"Eşinin kodunu gir\"e dokunup "
-                + "bu kodu yazsın. Kod 10 dakika geçerli. Eşin girince bu pencere kendiliğinden kapanır.",
+        TextView info = tv(L.s("Bu kodu eşine söyle. O, kendi telefonunda \"Eşinin kodunu gir\"e dokunup "
+                        + "bu kodu yazsın. Kod 10 dakika geçerli. Eşin girince bu pencere kendiliğinden kapanır.",
+                "Tell this code to your partner. On their phone they tap \"Enter partner's code\" and type it. "
+                        + "It's valid for 10 minutes. This window closes by itself once they join."),
                 13, COL_MUTED, false);
         info.setPadding(0, 0, 0, dp(8));
         box.addView(info);
 
         AlertDialog dlg = new AlertDialog.Builder(this)
-                .setTitle("Eşleşme kodun")
+                .setTitle(L.s("Eşleşme kodun", "Your pairing code"))
                 .setView(box)
-                .setNegativeButton("Kapat", null)
+                .setNegativeButton(L.s("Kapat", "Close"), null)
                 .create();
 
         // Eşin kodu girince otomatik anla (3 saniyede bir sor)
@@ -699,7 +993,7 @@ public class MainActivity extends Activity {
                     sp.edit().putBoolean(Server.KEY_PAIRED, true).putString(Server.KEY_PARTNER, pn).apply();
                     updateEmgStatus();
                     if (dlg.isShowing()) dlg.dismiss();
-                    toast("Eşleşti: " + partnerLabel());
+                    toast(L.s("Eşleşti: ", "Paired with: ") + partnerLabel());
                 } else {
                     h.postDelayed(poll[0], 3000);
                 }
@@ -711,15 +1005,15 @@ public class MainActivity extends Activity {
 
     private void joinCode() {
         LinearLayout box = dialogBox();
-        EditText et = styledField("6 haneli kod", "", InputType.TYPE_CLASS_NUMBER);
+        EditText et = styledField(L.s("6 haneli kod", "6-digit code"), "", InputType.TYPE_CLASS_NUMBER);
         box.addView(et);
         new AlertDialog.Builder(this)
-                .setTitle("Eşinin kodunu gir")
+                .setTitle(L.s("Eşinin kodunu gir", "Enter partner's code"))
                 .setView(box)
-                .setPositiveButton("Eşleş", (d, w) -> {
+                .setPositiveButton(L.s("Eşleş", "Pair"), (d, w) -> {
                     String code = et.getText().toString().trim();
                     if (!code.matches("\\d{6}")) {
-                        toast("Kod 6 haneli olmalı");
+                        toast(L.s("Kod 6 haneli olmalı", "The code must be 6 digits"));
                         return;
                     }
                     withName(() -> Server.call("pair-join", Server.with(Server.auth(sp), "code", code), r -> {
@@ -732,69 +1026,55 @@ public class MainActivity extends Activity {
                                 .putString(Server.KEY_PARTNER, r.optString("partner_name", ""))
                                 .apply();
                         updateEmgStatus();
-                        toast("Eşleşti: " + partnerLabel());
+                        toast(L.s("Eşleşti: ", "Paired with: ") + partnerLabel());
                     }));
                 })
-                .setNegativeButton("İptal", null)
+                .setNegativeButton(L.s("İptal", "Cancel"), null)
                 .show();
     }
 
     private void confirmUnpair() {
         new AlertDialog.Builder(this)
-                .setTitle("Eşleşme kaldırılsın mı?")
-                .setMessage(partnerLabel() + " ile eşleşmen iki tarafta da kaldırılacak.")
-                .setPositiveButton("Kaldır", (d, w) -> Server.call("unpair", Server.auth(sp), r -> {
+                .setTitle(L.s("Eşleşme kaldırılsın mı?", "Unpair?"))
+                .setMessage(L.s(partnerLabel() + " ile eşleşmen iki tarafta da kaldırılacak.",
+                        "Your pairing with " + partnerLabel() + " will be removed on both phones."))
+                .setPositiveButton(L.s("Kaldır", "Unpair"), (d, w) -> Server.call("unpair", Server.auth(sp), r -> {
                     if (!r.optBoolean("ok")) {
                         toast(Server.errorText(r));
                         return;
                     }
                     sp.edit().putBoolean(Server.KEY_PAIRED, false).remove(Server.KEY_PARTNER).apply();
                     updateEmgStatus();
-                    toast("Eşleşme kaldırıldı");
+                    toast(L.s("Eşleşme kaldırıldı", "Unpaired"));
                 }))
-                .setNegativeButton("İptal", null)
+                .setNegativeButton(L.s("İptal", "Cancel"), null)
                 .show();
     }
 
     private void confirmEmergency() {
         new AlertDialog.Builder(this)
-                .setTitle("Acil durum gönderilsin mi?")
-                .setMessage(partnerLabel() + " kişisinin telefonu çalacak ve titreyecek.")
-                .setPositiveButton("Gönder", (d, w) -> sendAlert(false))
-                .setNegativeButton("İptal", null)
+                .setTitle(L.s("Acil durum gönderilsin mi?", "Send emergency alert?"))
+                .setMessage(L.s(partnerLabel() + " kişisinin telefonu çalacak ve titreyecek.",
+                        partnerLabel() + "'s phone will ring and vibrate."))
+                .setPositiveButton(L.s("Gönder", "Send"), (d, w) -> sendAlert(false))
+                .setNegativeButton(L.s("İptal", "Cancel"), null)
                 .show();
     }
 
     private void sendAlert(boolean test) {
-        Toast.makeText(this, test ? "Test gönderiliyor..." : "Gönderiliyor...", Toast.LENGTH_SHORT).show();
+        Toast.makeText(this, test ? L.s("Test gönderiliyor...", "Sending test...")
+                : L.s("Gönderiliyor...", "Sending..."), Toast.LENGTH_SHORT).show();
         JSONObject body = Server.auth(sp);
         if (test) Server.with(body, "test", true);
         Server.call("alert", body, r -> {
             if (r.optBoolean("ok")) {
-                toast(test ? "Test gönderildi. Birkaç saniye içinde bu telefon çalmalı."
-                        : "Acil durum gönderildi");
+                toast(test ? L.s("Test gönderildi. Birkaç saniye içinde bu telefon çalmalı.",
+                        "Test sent. This phone should ring in a few seconds.")
+                        : L.s("Acil durum gönderildi", "Emergency alert sent"));
             } else {
                 toast(Server.errorText(r));
             }
         });
-    }
-
-    private EditText styledField(String hint, String value, int inputType) {
-        EditText et = new EditText(this);
-        et.setHint(hint);
-        et.setText(value);
-        et.setSingleLine(true);
-        et.setInputType(inputType);
-        et.setTextColor(COL_TEXT);
-        et.setHintTextColor(COL_MUTED);
-        return et;
-    }
-
-    private Button dangerButton(String text, View.OnClickListener l) {
-        Button b = styledButton(text, round(0xFFE11D48, 14), Color.WHITE, l);
-        b.setTextSize(18);
-        b.setMinHeight(dp(64));
-        return b;
     }
 
     // ---- Son mesaj bildirimleri (hangi adla geldiğini görmek için) ----
@@ -802,11 +1082,13 @@ public class MainActivity extends Activity {
     private void showRecentDialog() {
         JSONArray arr = Messages.recent(sp);
         if (arr.length() == 0) {
-            toast("Henüz mesaj bildirimi yok. Bildirim erişimini aç, sonra birine sana mesaj attır "
-                    + "ve buraya tekrar bak.");
+            toast(L.s("Henüz mesaj bildirimi yok. Bildirim erişimini aç, sonra birine sana mesaj attır "
+                            + "ve buraya tekrar bak.",
+                    "No message notifications yet. Turn on notification access, have someone text you, "
+                            + "then check here again."));
             return;
         }
-        SimpleDateFormat fmt = new SimpleDateFormat("HH:mm", Locale.forLanguageTag("tr-TR"));
+        SimpleDateFormat fmt = new SimpleDateFormat("HH:mm", Locale.getDefault());
         String[] labels = new String[arr.length()];
         for (int i = 0; i < arr.length(); i++) {
             JSONObject o = arr.optJSONObject(i);
@@ -822,16 +1104,17 @@ public class MainActivity extends Activity {
             }
             String match = o.optString("match", "");
             labels[i] = o.optString("app") + " · " + fmt.format(new Date(o.optLong("t")))
-                    + "\n" + ns
-                    + "\n" + (match.isEmpty() ? "✗ Eşleşmedi, dokun ve kişiye ekle" : "✓ Eşleşti: " + match);
+                    + "\n" + ns + "\n"
+                    + (match.isEmpty() ? L.s("✗ Eşleşmedi, dokun ve kişiye ekle", "✗ No match, tap to add to a person")
+                    : L.s("✓ Eşleşti: ", "✓ Matched: ") + match);
         }
         new AlertDialog.Builder(this)
-                .setTitle("Son mesaj bildirimleri")
+                .setTitle(L.s("Son mesaj bildirimleri", "Recent message notifications"))
                 .setItems(labels, (d, w) -> {
                     JSONObject o = arr.optJSONObject(w);
                     if (o != null) pickRecentName(o.optJSONArray("names"));
                 })
-                .setNegativeButton("Kapat", null)
+                .setNegativeButton(L.s("Kapat", "Close"), null)
                 .show();
     }
 
@@ -844,9 +1127,9 @@ public class MainActivity extends Activity {
         String[] items = new String[names.length()];
         for (int i = 0; i < items.length; i++) items[i] = names.optString(i);
         new AlertDialog.Builder(this)
-                .setTitle("Hangisi gönderenin adı?")
+                .setTitle(L.s("Hangisi gönderenin adı?", "Which one is the sender's name?"))
                 .setItems(items, (d, w) -> assignMessageName(items[w]))
-                .setNegativeButton("İptal", null)
+                .setNegativeButton(L.s("İptal", "Cancel"), null)
                 .show();
     }
 
@@ -857,7 +1140,7 @@ public class MainActivity extends Activity {
         if (saved != null) raws.addAll(saved);
         Collections.sort(raws);
         if (raws.isEmpty()) {
-            toast("Önce kişi ekle, sonra bu adı ona bağla.");
+            toast(L.s("Önce kişi ekle, sonra bu adı ona bağla.", "Add a person first, then link this name to them."));
             return;
         }
         String[] labels = new String[raws.size()];
@@ -865,23 +1148,23 @@ public class MainActivity extends Activity {
             Entry e = Entry.parse(raws.get(i));
             labels[i] = e.name.trim().isEmpty() ? e.number : e.name.replace(";", " · ");
         }
-        String clean = name.replace("::", ":").replace(";", " ").trim();
+        String cleanName = clean(name);
         new AlertDialog.Builder(this)
-                .setTitle("\"" + clean + "\" kime ait?")
+                .setTitle(L.s("\"" + cleanName + "\" kime ait?", "Who is \"" + cleanName + "\"?"))
                 .setItems(labels, (d, w) -> {
                     String raw = raws.get(w);
                     Entry e = Entry.parse(raw);
                     String first = e.name.split(";", 2)[0].trim();
-                    String newName = first.isEmpty() ? clean : first + ";" + clean;
+                    String newName = first.isEmpty() ? cleanName : first + ";" + cleanName;
                     Set<String> copy = new HashSet<>(raws);
                     copy.remove(raw);
-                    copy.add(new Entry(newName, e.number, e.pattern, e.strong).serialize());
+                    copy.add(e.withNameNumber(newName, e.number).serialize());
                     sp.edit().putStringSet(CallReceiver.KEY_LIST, copy).apply();
                     refreshList();
-                    toast("\"" + clean + "\" adı " + (first.isEmpty() ? clean : first)
-                            + " kişisine eklendi. Bu addan gelen mesajlar artık titretecek.");
+                    toast(L.s("\"" + cleanName + "\" adı eklendi. Bu addan gelen mesajlar artık titretecek.",
+                            "\"" + cleanName + "\" added. Messages from this name will now vibrate."));
                 })
-                .setNegativeButton("İptal", null)
+                .setNegativeButton(L.s("İptal", "Cancel"), null)
                 .show();
     }
 
@@ -896,8 +1179,8 @@ public class MainActivity extends Activity {
         s.setChecked(off == null || !off.contains(pkg));
         s.setOnCheckedChangeListener((btn, checked) -> {
             Set<String> copy = new HashSet<>();
-            Set<String> saved = sp.getStringSet(Messages.KEY_APPS_OFF, null);
-            if (saved != null) copy.addAll(saved);
+            Set<String> savedOff = sp.getStringSet(Messages.KEY_APPS_OFF, null);
+            if (savedOff != null) copy.addAll(savedOff);
             if (checked) copy.remove(pkg);
             else copy.add(pkg);
             sp.edit().putStringSet(Messages.KEY_APPS_OFF, copy).apply();
@@ -915,12 +1198,19 @@ public class MainActivity extends Activity {
     private void updateNotifStatus() {
         if (notifStatus == null) return; // hafif sürümde mesaj kartı yok
         if (notifAccessEnabled()) {
-            notifStatus.setText("●  Bildirim erişimi açık");
+            notifStatus.setText(L.s("●  Bildirim erişimi açık", "●  Notification access is on"));
             notifStatus.setTextColor(COL_OK);
         } else {
-            notifStatus.setText("!  Bildirim erişimi kapalı (uygulama mesajları için gerekli)");
+            notifStatus.setText(L.s("!  Bildirim erişimi kapalı (uygulama mesajları için gerekli)",
+                    "!  Notification access is off (needed for app messages)"));
             notifStatus.setTextColor(COL_WARN);
         }
+    }
+
+    private void openAppInfo() {
+        Intent i = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
+        i.setData(Uri.parse("package:" + getPackageName()));
+        startActivity(i);
     }
 
     // ---- İzinler ----
@@ -945,11 +1235,11 @@ public class MainActivity extends Activity {
 
     private void updatePermInfo() {
         if (hasPermissions()) {
-            permPill.setText("●  İzinler tamam");
+            permPill.setText(L.s("●  İzinler tamam", "●  Permissions OK"));
             permPill.setTextColor(COL_OK);
             permPill.setBackground(round(0x2234D399, 20));
         } else {
-            permPill.setText("!  İzin gerekli, dokun");
+            permPill.setText(L.s("!  İzin gerekli, dokun", "!  Permission needed, tap here"));
             permPill.setTextColor(COL_WARN);
             permPill.setBackground(round(0x22FBBF24, 20));
         }
@@ -992,6 +1282,17 @@ public class MainActivity extends Activity {
         parent.addView(d);
     }
 
+    private EditText styledField(String hint, String value, int inputType) {
+        EditText et = new EditText(this);
+        et.setHint(hint);
+        et.setText(value);
+        et.setSingleLine(true);
+        et.setInputType(inputType);
+        et.setTextColor(COL_TEXT);
+        et.setHintTextColor(COL_MUTED);
+        return et;
+    }
+
     private Button primaryButton(String text, View.OnClickListener l) {
         GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
                 new int[]{COL_ACCENT, COL_ACCENT2});
@@ -1003,6 +1304,13 @@ public class MainActivity extends Activity {
         GradientDrawable g = round(0x00000000, 14);
         g.setStroke(dp(1), COL_LINE);
         return styledButton(text, g, COL_TEXT, l);
+    }
+
+    private Button dangerButton(String text, View.OnClickListener l) {
+        Button b = styledButton(text, round(0xFFE11D48, 14), Color.WHITE, l);
+        b.setTextSize(18);
+        b.setMinHeight(dp(64));
+        return b;
     }
 
     private Button styledButton(String text, GradientDrawable bg, int textColor, View.OnClickListener l) {

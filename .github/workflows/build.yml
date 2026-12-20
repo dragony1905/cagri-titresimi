@@ -30,11 +30,11 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          cp app/build/outputs/apk/hafif/debug/app-hafif-debug.apk CagriTitresimi-Hafif.apk
-          cp app/build/outputs/apk/tam/debug/app-tam-debug.apk CagriTitresimi-Tam.apk
+          cp app/build/outputs/apk/hafif/debug/app-hafif-debug.apk Buzzly-Lite.apk
+          cp app/build/outputs/apk/tam/debug/app-tam-debug.apk Buzzly-Full.apk
           gh release delete son-surum --cleanup-tag --yes || true
-          gh release create son-surum CagriTitresimi-Hafif.apk CagriTitresimi-Tam.apk \
+          gh release create son-surum Buzzly-Lite.apk Buzzly-Full.apk \
             --target "$GITHUB_SHA" \
-            --title "Çağrı Titreşimi (son sürüm)" \
-            --notes "Hafif: aramalar + acil durum (Play Protect engellemez). Tam: SMS ve WhatsApp/Instagram titreşimi dahil her şey. Commit: ${GITHUB_SHA::7}" \
+            --title "Buzzly (son sürüm / latest)" \
+            --notes "Lite (Hafif): aramalar + acil durum / calls + emergency. Full (Tam): + SMS, WhatsApp, Instagram... Commit: ${GITHUB_SHA::7}" \
             --latest

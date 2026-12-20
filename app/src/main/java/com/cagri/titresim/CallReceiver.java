@@ -25,8 +25,7 @@ public class CallReceiver extends BroadcastReceiver {
     private static boolean active = false;     // titreşim başlatıldı
     private static boolean resolved = false;   // numara biliniyordu, kişiye göre desen seçildi
     private static boolean answered = false;   // arama açıldı
-    private static int curPattern = 0;
-    private static boolean curStrong = false;
+    private static Vibe curVibe = Vibe.def();
     private static long until = 0;
 
     @Override
@@ -49,14 +48,12 @@ public class CallReceiver extends BroadcastReceiver {
             Entry e = find(sp, number);
             if (e == null && !sp.getBoolean(KEY_ALL, false)) return;
 
-            int p = e != null ? e.pattern : 0;
-            boolean s = e != null && e.strong;
-            if (vibrate(context, Patterns.ring(p), s)) {
+            Vibe v = e != null ? e.call : Entry.defaults(sp).call;
+            if (vibrate(context, Patterns.ring(v))) {
                 active = true;
                 resolved = hasNumber;
                 answered = false;
-                curPattern = p;
-                curStrong = s;
+                curVibe = v;
                 until = System.currentTimeMillis() + 70000;
             }
 
@@ -68,14 +65,13 @@ public class CallReceiver extends BroadcastReceiver {
         } else if (TelephonyManager.EXTRA_STATE_IDLE.equals(state)) {
             boolean wasActive = active && System.currentTimeMillis() < until + 5000;
             boolean wasAnswered = answered;
-            int p = curPattern;
-            boolean s = curStrong;
+            Vibe v = curVibe;
             resetState();
 
             int after = sp.getInt(KEY_AFTER, DEFAULT_AFTER_MS);
             if (wasActive && !wasAnswered && after > 0) {
                 // Arama cevaplanmadan bitti: seçilen süre kadar titremeye devam et
-                vibrate(context, Patterns.timed(p, after), s);
+                vibrate(context, Patterns.timed(v, after));
             } else {
                 cancelVibration(context);
             }
@@ -106,28 +102,31 @@ public class CallReceiver extends BroadcastReceiver {
         return d.length() > 10 ? d.substring(d.length() - 10) : d;
     }
 
+    /** Telefon titreşim şiddetini ayarlamayı destekliyor mu? */
+    static boolean hasAmplitudeControl(Context context) {
+        Vibrator v = (Vibrator) context.getApplicationContext().getSystemService(Context.VIBRATOR_SERVICE);
+        return v != null && v.hasAmplitudeControl();
+    }
+
     // Alarm olarak titreştiriyoruz: sessiz modu çoğunlukla aşar
-    static boolean vibrate(Context context, long[] pattern, boolean strong) {
+    static boolean vibrate(Context context, Patterns.Wave w) {
         Vibrator v = (Vibrator) context.getApplicationContext().getSystemService(Context.VIBRATOR_SERVICE);
         if (v == null || !v.hasVibrator()) return false;
         AudioAttributes attrs = new AudioAttributes.Builder()
                 .setUsage(AudioAttributes.USAGE_ALARM)
                 .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
                 .build();
-        VibrationEffect fx = strong
-                ? VibrationEffect.createWaveform(pattern, Patterns.amplitudes(pattern), -1)
-                : VibrationEffect.createWaveform(pattern, -1);
-        v.vibrate(fx, attrs);
+        v.vibrate(VibrationEffect.createWaveform(w.timings, w.amps, -1), attrs);
         return true;
     }
 
     static boolean vibrate(Context context, long[] pattern) {
-        return vibrate(context, pattern, false);
+        return vibrate(context, Patterns.simple(pattern));
     }
 
-    /** Ayar penceresinde seçilen deseni kısaca dener. */
-    static void preview(Context context, int pattern, boolean strong) {
-        vibrate(context, Patterns.preview(pattern), strong);
+    /** Ayar penceresinde seçilen titreşimi kısaca dener. */
+    static void preview(Context context, Vibe v) {
+        vibrate(context, Patterns.preview(v));
     }
 
     private static void resetState() {

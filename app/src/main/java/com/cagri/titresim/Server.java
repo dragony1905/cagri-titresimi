@@ -155,29 +155,33 @@ final class Server {
         String e = r.optString("error", "");
         switch (e) {
             case "network":
-                return "İnternet bağlantısı yok. Gerekirse eşini ara ya da 112'yi ara.";
+                return L.s("İnternet bağlantısı yok. Gerekirse eşini ara ya da 112'yi ara.",
+                        "No internet connection. Call your partner or emergency services if needed.");
             case "not_configured":
-                return "Sunucu adresi ayarlanmamış.";
+                return L.s("Sunucu adresi ayarlanmamış.", "Server address is not set.");
             case "no_partner":
-                return "Eşleşme yok. Önce eşinle eşleş.";
+                return L.s("Eşleşme yok. Önce eşinle eşleş.", "Not paired. Pair with your partner first.");
             case "too_fast":
-                return "Çok hızlı! 10 saniye bekleyip tekrar dene.";
+                return L.s("Çok hızlı! 10 saniye bekleyip tekrar dene.", "Too fast! Wait 10 seconds and try again.");
             case "partner_offline":
-                return "Eşinin telefonuna ulaşılamadı (uygulama silinmiş ya da hiç açılmamış olabilir). Eşini ara!";
+                return L.s("Eşinin telefonuna ulaşılamadı (uygulama silinmiş ya da hiç açılmamış olabilir). Eşini ara!",
+                        "Couldn't reach your partner's phone (the app may be removed or never opened). Call them!");
             case "fcm_not_configured":
-                return "Sunucuda Firebase anahtarı eksik.";
+                return L.s("Sunucuda Firebase anahtarı eksik.", "Firebase key is missing on the server.");
             case "fcm_error":
-                return "Bildirim gönderilemedi. Tekrar dene ya da eşini ara.";
+                return L.s("Bildirim gönderilemedi. Tekrar dene ya da eşini ara.",
+                        "Couldn't send the alert. Try again or call your partner.");
             case "invalid_code":
-                return "Kod geçersiz ya da süresi dolmuş.";
+                return L.s("Kod geçersiz ya da süresi dolmuş.", "The code is invalid or expired.");
             case "own_code":
-                return "Bu senin kendi kodun. Kodu eşin girmeli.";
+                return L.s("Bu senin kendi kodun. Kodu eşin girmeli.", "That's your own code. Your partner must enter it.");
             case "unauthorized":
-                return "Cihaz kaydı geçersiz. Uygulamayı kapatıp açmayı dene.";
+                return L.s("Cihaz kaydı geçersiz. Uygulamayı kapatıp açmayı dene.",
+                        "Device registration is invalid. Try restarting the app.");
             case "bad_request":
-                return "Geçersiz istek.";
+                return L.s("Geçersiz istek.", "Invalid request.");
             default:
-                return "Sunucu hatası (" + (e.isEmpty() ? "bilinmiyor" : e) + ").";
+                return L.s("Sunucu hatası (", "Server error (") + (e.isEmpty() ? "?" : e) + ").";
         }
     }
 }
