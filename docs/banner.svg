@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="360" viewBox="0 0 1200 360" role="img" aria-label="Çağrı Titreşimi">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0F1226"/>
+      <stop offset="1" stop-color="#1E2250"/>
+    </linearGradient>
+    <linearGradient id="ac" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#7C5CFF"/>
+      <stop offset="1" stop-color="#22D3EE"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="1200" height="360" rx="24" fill="url(#bg)"/>
+  <circle cx="1060" cy="180" r="170" fill="#7C5CFF" opacity="0.10"/>
+  <circle cx="1060" cy="180" r="110" fill="#22D3EE" opacity="0.08"/>
+  <circle cx="60" cy="330" r="120" fill="#7C5CFF" opacity="0.07"/>
+
+  <!-- Başlık -->
+  <text x="80" y="140" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="68" font-weight="800" fill="#F2F4FF">Çağrı Titreşimi</text>
+  <rect x="80" y="160" width="120" height="6" rx="3" fill="url(#ac)"/>
+  <text x="80" y="208" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="24" fill="#9AA3C7">Seçtiğin kişiler aradığında telefon, sessiz modda bile titresin.</text>
+
+  <!-- Etiketler -->
+  <g font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="20" font-weight="600" text-anchor="middle">
+    <rect x="80" y="240" width="260" height="44" rx="22" fill="#7C5CFF" opacity="0.22"/>
+    <text x="210" y="269" fill="#C9BEFF">Kişiye özel titreşim</text>
+
+    <rect x="360" y="240" width="270" height="44" rx="22" fill="#22D3EE" opacity="0.18"/>
+    <text x="495" y="269" fill="#9CEBFA">Sessiz modda çalışır</text>
+
+    <rect x="650" y="240" width="220" height="44" rx="22" fill="#34D399" opacity="0.18"/>
+    <text x="760" y="269" fill="#A7F3D0">Hafif • Reklamsız</text>
+  </g>
+
+  <!-- Telefon -->
+  <g transform="translate(990,50)">
+    <!-- Titreşim dalgaları -->
+    <g fill="none" stroke="url(#ac)" stroke-width="6" stroke-linecap="round">
+      <path d="M-24,70 q-14,60 0,120" opacity="0.95"/>
+      <path d="M-48,50 q-26,80 0,160" opacity="0.5"/>
+      <path d="M154,70 q14,60 0,120" opacity="0.95"/>
+      <path d="M178,50 q26,80 0,160" opacity="0.5"/>
+    </g>
+
+    <rect x="0" y="0" width="130" height="260" rx="26" fill="#0B0E22" stroke="url(#ac)" stroke-width="5"/>
+    <rect x="45" y="12" width="40" height="6" rx="3" fill="#2A2F5C"/>
+
+    <circle cx="65" cy="92" r="32" fill="url(#ac)"/>
+    <circle cx="65" cy="84" r="9" fill="#FFFFFF"/>
+    <path d="M47,112 a18,14 0 0 1 36,0 z" fill="#FFFFFF"/>
+
+    <g font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" text-anchor="middle">
+      <text x="65" y="158" font-size="16" font-weight="700" fill="#F2F4FF">Gelen arama</text>
+      <text x="65" y="180" font-size="13" fill="#22D3EE">titreşim açık</text>
+    </g>
+
+    <circle cx="35" cy="222" r="16" fill="#F87171"/>
+    <circle cx="95" cy="222" r="16" fill="#34D399"/>
+  </g>
+</svg>
