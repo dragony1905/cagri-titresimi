@@ -8,13 +8,13 @@
 ![Android](https://img.shields.io/badge/Android-8.0%2B-3DDC84?logo=android&logoColor=white)
 ![Java](https://img.shields.io/badge/Java-17-ED8B00?logo=openjdk&logoColor=white)
 ![Reklam](https://img.shields.io/badge/reklam-yok-34D399)
-![İnternet](https://img.shields.io/badge/internet%20izni-yok-7C5CFF)
+
 
 **Seçtiğin kişiler aradığında telefonun, sessiz modda bile titresin.**
 
 <br/>
 
-[![APK indir](https://img.shields.io/badge/APK%20indir-7C5CFF?style=for-the-badge&logo=android&logoColor=white)](https://github.com/dragony1905/cagri-titresimi/releases/latest/download/CagriTitresimi.apk)
+[![Hafif sürüm](https://img.shields.io/badge/Hafif%20s%C3%BCr%C3%BCm%20indir-7C5CFF?style=for-the-badge&logo=android&logoColor=white)](https://github.com/dragony1905/cagri-titresimi/releases/latest/download/CagriTitresimi-Hafif.apk) [![Tam sürüm](https://img.shields.io/badge/Tam%20s%C3%BCr%C3%BCm%20indir-22D3EE?style=for-the-badge&logo=android&logoColor=white)](https://github.com/dragony1905/cagri-titresimi/releases/latest/download/CagriTitresimi-Tam.apk)
 
 </div>
 
@@ -35,18 +35,18 @@ Telefon sessizdeyken ya da Rahatsız Etme açıkken önemli bir aramayı kaçır
 - 📞 **Tüm aramalar modu:** Tek anahtarla herkes için titreşimi aç.
 - ✋ **Akıllı kesme:** Arama açılınca, reddedilince ya da kaçırılınca titreşim durur.
 - 🧪 **Test düğmesi:** Telefonun titreşimini uygulamadan deneyebilirsin.
-- 🔒 **Gizlilik:** İnternet izni yok, reklam yok. Kişi listesi sadece telefonunda kalır.
+- 🔒 **Gizlilik:** Reklam yok. Kişi listen sadece telefonunda kalır. İnternet yalnızca acil durum eşleşmesi için kullanılır.
 
 ## 📲 Kurulum
 
-1. Yukarıdaki **APK indir** düğmesine dokun. Doğrudan `CagriTitresimi.apk` iner, zip yok.
-2. İndirilen dosyayı aç ve kur. Kurarken "bilinmeyen kaynaklara izin ver" demen gerekebilir.
+İki sürüm var, **birini** kur:
 
-Doğrudan indirme linki:
-`https://github.com/dragony1905/cagri-titresimi/releases/latest/download/CagriTitresimi.apk`
+| Sürüm | İçerik | Play Protect |
+| --- | --- | --- |
+| **[Hafif](https://github.com/dragony1905/cagri-titresimi/releases/latest/download/CagriTitresimi-Hafif.apk)** | Kişiye özel arama titreşimi + acil durum eşi | Engellemez |
+| **[Tam](https://github.com/dragony1905/cagri-titresimi/releases/latest/download/CagriTitresimi-Tam.apk)** | Hafif'teki her şey + SMS ve WhatsApp/Instagram/Telegram mesaj titreşimi | Engelleyebilir: kurarken Play Store → profil → Play Protect → ⚙️ → "Uygulamaları Play Protect ile tara"yı geçici olarak kapat |
 
-Tüm sürümler için sağdaki **Releases** bölümüne bakabilirsin.
-
+İndirdiğin APK'yı aç ve kur. "Bilinmeyen kaynaklara izin ver" demen gerekebilir. Güncellemeler eski sürümü silmeden üstüne kurulur.
 ## 🚀 İlk kullanım
 
 1. **İzinleri ver:** Üstteki turuncu "İzin gerekli" etiketine ya da menüdeki izin adımına dokun. Arayan numarayı görebilmek için telefon durumu ve arama kaydı izni şart.
@@ -57,20 +57,20 @@ Tüm sürümler için sağdaki **Releases** bölümüne bakabilirsin.
 
 ## 🆘 Acil durum eşi
 
-Aile ya da yakın biri için: biri düğmeye basınca diğerinin telefonu **sessiz modda bile** yüksek sesle çalar ve titrer.
+Aile ya da yakın biri için: biri düğmeye basınca diğerinin telefonu **sessiz modda bile** yüksek sesle çalar, titrer ve kilit ekranında kırmızı uyarı açılır.
 
-**Eşleştirme (iki telefonda da yapılır):**
-1. İkiniz de uygulamayı kurun.
-2. "Acil durum eşi" kartında **Eşleştir / düzenle**'ye dokunun.
-3. Her biriniz **diğerinin numarasını** yazın (`+90...` biçiminde) ve **aynı ortak kodu** girin. "Rastgele kod üret" ile kod çıkarıp ona söyleyebilirsiniz.
-4. **Acil durum izinlerini ver**'e dokunun (SMS gönderme/alma ve bildirim).
-5. **Bu telefonda test et** ile alarmı deneyin. Durdur düğmesi ya da bildirimdeki DURDUR ile susar.
+**Eşleştirme:**
+1. İkiniz de uygulamayı kurun (hafif ya da tam, fark etmez).
+2. Birinci telefon: **Eşleşme kodu oluştur** → adını yaz → 6 haneli kod çıkar (10 dakika geçerli).
+3. İkinci telefon: **Eşinin kodunu gir** → adını yaz → kodu gir. İki telefon da "Eşleşti" der.
+4. **Bildirim iznini ver**'e dokunun.
+5. **Sunucu üzerinden kendime test gönder** ile push'un geldiğini, **Alarmı burada dene** ile alarmı deneyin.
 
-**Kullanım:** Kırmızı **ACİL DURUM** düğmesine bas, onayla. Eşinin telefonu çalar, titrer ve tam ekran uyarı açılır. Karşı taraf DURDUR'a basana kadar (en fazla 5 dakika) sürer.
+**Kullanım:** Kırmızı **ACİL DURUM** düğmesine bas, onayla. Eşinin telefonu DURDUR'a basana kadar (en fazla 5 dakika) çalar.
 
-**Nasıl çalışır:** Mesaj SMS ile gider (`CT-ACIL kod`), internet ya da sunucu gerekmez. Karşı telefon, mesajın eşinin numarasından geldiğini ve kodun tuttuğunu doğrularsa alarmı başlatır. Operatörün SMS ücreti uygulanabilir. SMS gelen kutusunda da görünür, bu yüzden telefonunu başkasına açma.
+**Nasıl çalışır:** Telefonlar [Lovable'da çalışan sunucuya](https://cagri-titresimi-sunucu.lovable.app) kaydolur. Her telefon kendi gizli anahtarını üretir; sunucu sadece özetini saklar. Düğmeye basınca sunucu, eşinin telefonuna **Firebase** üzerinden yüksek öncelikli bir push gönderir; telefon uyuyor olsa bile uyanır. İki telefonda da internet gerekir.
 
-> ⚠️ Bu özellik yardımcı bir araçtır, **112'nin yerini tutmaz**. Sinyal yoksa SMS gitmez; uygulama gönderilemezse sana uyarı verir.
+> ⚠️ Bu özellik yardımcı bir araçtır, **112'nin yerini tutmaz**. İnternet yoksa gönderilemez; uygulama bunu sana söyler.
 
 ## 🧠 Nasıl çalışır?
 
@@ -88,18 +88,18 @@ Aile ya da yakın biri için: biri düğmeye basınca diğerinin telefonu **sess
 - **Belirli kişide titremiyor:** O kişi rehberde başka bir numarayla kayıtlı olabilir. Aradığı numarayı seçtiğinden emin ol. Gizli numaralar eşleşmez.
 - **WhatsApp mesajında titremiyor:** Bildirim erişiminin açık olduğunu kontrol et. Eşleşme bildirimdeki ada göre yapılır: WhatsApp'ta rehberdeki ad, Instagram'da mesajda görünen ad ya da kullanıcı adı. Kişinin penceresinden adı düzeltebilirsin. Grup mesajları eşleşmez.
 - **SMS'te titremiyor:** SMS izninin verildiğini ve gönderenin numarayla (harfli başlıkla değil) geldiğini kontrol et.
-- **Acil durum çalmıyor:** İki telefonda da eşleşme, numara ve kod birebir aynı mı bak. SMS ve bildirim izinleri verilmiş olmalı. Android 13 ve üstünde izin penceresi çıkmıyorsa Uygulama bilgisi → ⋮ → **Kısıtlanmış ayarlara izin ver**, sonra izinleri tekrar iste. Alarm sesi telefonun alarm ses düzeyini kullanır, uygulama onu sonuna açmaya çalışır.
+- **Acil durum çalmıyor:** Önce "Sunucu üzerinden kendime test gönder"i dene. Bildirim izni verilmiş olmalı. Xiaomi/Huawei gibi telefonlarda uygulamayı pil kısıtlamasından muaf tut ve otomatik başlatmaya izin ver. Android 13 ve üstünde izin penceresi çıkmıyorsa Uygulama bilgisi → ⋮ → **Kısıtlanmış ayarlara izin ver**, sonra izinleri tekrar iste. Alarm sesi telefonun alarm ses düzeyini kullanır, uygulama onu sonuna açmaya çalışır.
 - **Rahatsız Etme açıkken titremiyor:** Rahatsız Etme ayarlarında alarmlara izin verilmiş olmalı. Varsayılan olarak verilir.
 
 ## 🏗️ Derleme
 
-APK, bu repoya her `push` yapıldığında **GitHub Actions** ile otomatik derlenir. Kendin derlemek istersen JDK 17 ve Android SDK ile:
+APK'lar, bu repoya her `push` yapıldığında **GitHub Actions** ile otomatik derlenir ve Releases'a konur. Kendin derlemek istersen JDK 17 ve Android SDK ile:
 
 ```bash
-gradle assembleDebug
+gradle assembleHafifDebug assembleTamDebug
 ```
 
-APK `app/build/outputs/apk/debug/` klasöründe oluşur.
+Sunucu adresi `gradle.properties` içindeki `serverUrl`, Firebase ayarı `app/google-services.json` dosyasıdır.
 
 ## 📁 Proje yapısı
 
