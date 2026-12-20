@@ -12,6 +12,10 @@
 
 **Seçtiğin kişiler aradığında telefonun, sessiz modda bile titresin.**
 
+<br/>
+
+[![APK indir](https://img.shields.io/badge/APK%20indir-7C5CFF?style=for-the-badge&logo=android&logoColor=white)](https://github.com/dragony1905/cagri-titresimi/releases/latest/download/CagriTitresimi.apk)
+
 </div>
 
 ---
@@ -31,10 +35,13 @@ Telefon sessizdeyken ya da Rahatsız Etme açıkken önemli bir aramayı kaçır
 
 ## 📲 Kurulum
 
-1. Bu sayfanın üstündeki **Actions** sekmesine gir.
-2. En üstteki yeşil tikli çalışmaya dokun.
-3. Sayfanın en altındaki **Artifacts** bölümünden `cagri-titresimi-apk` dosyasını indir.
-4. Zip'in içindeki `app-debug.apk` dosyasını telefona kur. Kurarken "bilinmeyen kaynaklara izin ver" demen gerekebilir.
+1. Yukarıdaki **APK indir** düğmesine dokun. Doğrudan `CagriTitresimi.apk` iner, zip yok.
+2. İndirilen dosyayı aç ve kur. Kurarken "bilinmeyen kaynaklara izin ver" demen gerekebilir.
+
+Doğrudan indirme linki:
+`https://github.com/dragony1905/cagri-titresimi/releases/latest/download/CagriTitresimi.apk`
+
+Tüm sürümler için sağdaki **Releases** bölümüne bakabilirsin.
 
 ## 🚀 İlk kullanım
 
