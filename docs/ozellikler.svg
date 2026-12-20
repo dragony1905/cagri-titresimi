@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="500" viewBox="0 0 1200 500" role="img" aria-label="Öne çıkan özellikler">
+  <defs>
+    <linearGradient id="card" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1A1F3D"/>
+      <stop offset="1" stop-color="#141833"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="1200" height="500" rx="24" fill="#0F1226"/>
+
+  <g font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif">
+
+    <!-- 1: Kişiye özel titreşim -->
+    <g transform="translate(30,30)">
+      <rect width="555" height="205" rx="20" fill="url(#card)" stroke="#2A2F5C"/>
+      <circle cx="62" cy="62" r="32" fill="#7C5CFF" opacity="0.25"/>
+      <g fill="none" stroke="#C9BEFF" stroke-width="4" stroke-linecap="round">
+        <rect x="52" y="42" width="20" height="40" rx="5"/>
+        <path d="M42,52 q-5,10 0,20"/>
+        <path d="M82,52 q5,10 0,20"/>
+      </g>
+      <text x="112" y="72" font-size="28" font-weight="700" fill="#F2F4FF">Kişiye özel titreşim</text>
+      <text x="32" y="130" font-size="20" fill="#9AA3C7">Her kişiye 7 desenden birini seç: Klasik, Kalp atışı,</text>
+      <text x="32" y="160" font-size="20" fill="#9AA3C7">SOS ve dahası. Telefona bakmadan kim aradı, anla.</text>
+    </g>
+
+    <!-- 2: Sessiz modda bile -->
+    <g transform="translate(615,30)">
+      <rect width="555" height="205" rx="20" fill="url(#card)" stroke="#2A2F5C"/>
+      <circle cx="62" cy="62" r="32" fill="#22D3EE" opacity="0.22"/>
+      <g fill="none" stroke="#9CEBFA" stroke-width="4" stroke-linecap="round">
+        <circle cx="62" cy="62" r="17"/>
+        <path d="M62,52 v10 l7,5"/>
+      </g>
+      <text x="112" y="72" font-size="28" font-weight="700" fill="#F2F4FF">Sessiz modda bile</text>
+      <text x="32" y="130" font-size="20" fill="#9AA3C7">Titreşim alarm kanalından verilir. Kaçan aramada</text>
+      <text x="32" y="160" font-size="20" fill="#9AA3C7">istersen 5 dakikaya kadar titremeye devam eder.</text>
+    </g>
+
+    <!-- 3: Mesajlar -->
+    <g transform="translate(30,265)">
+      <rect width="555" height="205" rx="20" fill="url(#card)" stroke="#2A2F5C"/>
+      <circle cx="62" cy="62" r="32" fill="#34D399" opacity="0.22"/>
+      <g fill="none" stroke="#A7F3D0" stroke-width="4" stroke-linejoin="round">
+        <path d="M44,48 h36 a6,6 0 0 1 6,6 v18 a6,6 0 0 1 -6,6 h-22 l-10,9 v-9 h-4 a6,6 0 0 1 -6,-6 v-18 a6,6 0 0 1 6,-6 z"/>
+      </g>
+      <text x="112" y="72" font-size="28" font-weight="700" fill="#F2F4FF">Mesaj titreşimi</text>
+      <rect x="330" y="48" width="70" height="30" rx="15" fill="#22D3EE" opacity="0.18"/>
+      <text x="365" y="69" font-size="16" font-weight="700" fill="#9CEBFA" text-anchor="middle">Tam</text>
+      <text x="32" y="130" font-size="20" fill="#9AA3C7">SMS, WhatsApp, Instagram, Telegram, Messenger</text>
+      <text x="32" y="160" font-size="20" fill="#9AA3C7">ve Signal'de kişinin kendi deseniyle titreşim.</text>
+    </g>
+
+    <!-- 4: Acil durum eşi -->
+    <g transform="translate(615,265)">
+      <rect width="555" height="205" rx="20" fill="url(#card)" stroke="#2A2F5C"/>
+      <circle cx="62" cy="62" r="32" fill="#F43F5E" opacity="0.25"/>
+      <text x="62" y="70" font-size="20" font-weight="800" fill="#FECDD3" text-anchor="middle">SOS</text>
+      <text x="112" y="72" font-size="28" font-weight="700" fill="#F2F4FF">Acil durum eşi</text>
+      <text x="32" y="130" font-size="20" fill="#9AA3C7">İki telefon 6 haneli kodla eşleşir. Tek dokunuşla</text>
+      <text x="32" y="160" font-size="20" fill="#9AA3C7">eşinin telefonu sessizde bile çalar ve titrer.</text>
+    </g>
+  </g>
+</svg>
