@@ -15,10 +15,12 @@ import android.graphics.drawable.RippleDrawable;
 import android.os.Bundle;
 import android.provider.ContactsContract;
 import android.provider.Settings;
+import android.text.InputType;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.Button;
 import android.widget.CheckBox;
+import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.RadioButton;
 import android.widget.RadioGroup;
@@ -134,6 +136,7 @@ public class MainActivity extends Activity {
         LinearLayout.LayoutParams addLp = buttonLp();
         addLp.topMargin = dp(14);
         cardPeople.addView(add, addLp);
+        cardPeople.addView(ghostButton("Ad / numara yazarak ekle", v -> showPatternDialog(null)), buttonLp());
 
         // Mesajlar kartı
         LinearLayout cardMsg = card(root);
@@ -285,7 +288,7 @@ public class MainActivity extends Activity {
 
         for (String raw : items) {
             Entry e = Entry.parse(raw);
-            String shown = e.name.trim().isEmpty() ? e.number : e.name.trim();
+            String shown = e.name.trim().isEmpty() ? e.number : e.name.trim().replace(";", " · ");
 
             LinearLayout row = new LinearLayout(this);
             row.setOrientation(LinearLayout.HORIZONTAL);
@@ -338,12 +341,48 @@ public class MainActivity extends Activity {
     // ---- Kişiye özel titreşim penceresi ----
 
     private void showPatternDialog(String raw) {
-        Entry e = Entry.parse(raw);
+        Entry e = raw == null ? new Entry("", "", 0, false) : Entry.parse(raw);
         int[] chosen = {e.pattern};
 
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
         box.setPadding(dp(24), dp(8), dp(24), 0);
+
+        EditText nameEt = new EditText(this);
+        // Kayıtlı ad "WhatsApp adı;Instagram adı" biçiminde tutulur
+        String[] nameParts = e.name.split(";", 2);
+        nameEt.setHint("WhatsApp / rehber adı");
+        nameEt.setText(nameParts[0].trim());
+        nameEt.setSingleLine(true);
+        nameEt.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_WORDS);
+        nameEt.setTextColor(COL_TEXT);
+        nameEt.setHintTextColor(COL_MUTED);
+        box.addView(nameEt);
+
+        EditText instaEt = new EditText(this);
+        instaEt.setHint("Instagram adı (varsa)");
+        instaEt.setText(nameParts.length > 1 ? nameParts[1].trim() : "");
+        instaEt.setSingleLine(true);
+        instaEt.setInputType(InputType.TYPE_CLASS_TEXT);
+        instaEt.setTextColor(COL_TEXT);
+        instaEt.setHintTextColor(COL_MUTED);
+        box.addView(instaEt);
+
+        EditText numEt = new EditText(this);
+        numEt.setHint("Numara (arama ve SMS için)");
+        numEt.setText(e.number);
+        numEt.setSingleLine(true);
+        numEt.setInputType(InputType.TYPE_CLASS_PHONE);
+        numEt.setTextColor(COL_TEXT);
+        numEt.setHintTextColor(COL_MUTED);
+        box.addView(numEt);
+
+        TextView nameHint = tv("Mesajlarda kişi, bildirimdeki adla eşleşir. WhatsApp'ta rehberdeki adı, "
+                + "Instagram'da mesajda görünen adı ya da kullanıcı adını aynen yaz. "
+                + "Arama ve SMS numarayla eşleşir; ad ya da numaradan biri boş olabilir.",
+                12, COL_MUTED, false);
+        nameHint.setPadding(0, dp(6), 0, dp(14));
+        box.addView(nameHint);
 
         TextView hint = tv("Bir desen seçince titreşimi hemen deneyebilirsin.", 13, COL_MUTED, false);
         hint.setPadding(0, 0, 0, dp(8));
@@ -377,16 +416,24 @@ public class MainActivity extends Activity {
         ScrollView sv = new ScrollView(this);
         sv.addView(box);
 
-        String who = e.name.trim().isEmpty() ? e.number : e.name.trim();
+        String who = e.name.trim().isEmpty() ? e.number : e.name.trim().replace(";", " · ");
         new AlertDialog.Builder(this)
-                .setTitle(who + " için titreşim")
+                .setTitle(raw == null ? "Yeni kişi" : who + " için titreşim")
                 .setView(sv)
                 .setPositiveButton("Kaydet", (d, w) -> {
+                    String n1 = nameEt.getText().toString().replace("::", ":").replace(";", " ").trim();
+                    String n2 = instaEt.getText().toString().replace("::", ":").replace(";", " ").trim();
+                    String number = numEt.getText().toString().replace("::", ":").trim();
+                    String name = n1.isEmpty() ? n2 : (n2.isEmpty() ? n1 : n1 + ";" + n2);
+                    if (name.isEmpty() && number.isEmpty()) {
+                        Toast.makeText(this, "Ad ya da numara yazmalısın", Toast.LENGTH_SHORT).show();
+                        return;
+                    }
                     Set<String> copy = new HashSet<>();
                     Set<String> saved = sp.getStringSet(CallReceiver.KEY_LIST, null);
                     if (saved != null) copy.addAll(saved);
-                    copy.remove(raw);
-                    copy.add(new Entry(e.name, e.number, chosen[0], strong.isChecked()).serialize());
+                    if (raw != null) copy.remove(raw);
+                    copy.add(new Entry(name, number, chosen[0], strong.isChecked()).serialize());
                     sp.edit().putStringSet(CallReceiver.KEY_LIST, copy).apply();
                     refreshList();
                 })

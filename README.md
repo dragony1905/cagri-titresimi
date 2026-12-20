@@ -49,7 +49,7 @@ Tüm sürümler için sağdaki **Releases** bölümüne bakabilirsin.
 ## 🚀 İlk kullanım
 
 1. **İzinleri ver:** Üstteki turuncu "İzin gerekli" etiketine ya da menüdeki izin adımına dokun. Arayan numarayı görebilmek için telefon durumu ve arama kaydı izni şart.
-2. **Kişi ekle:** "＋ Kişi ekle" ile rehberden kişiyi seç, ardından titreşim desenini belirle. Sonradan değiştirmek için listedeki kişiye dokun.
+2. **Kişi ekle:** "＋ Kişi ekle" ile rehberden kişiyi seç ya da "Ad / numara yazarak ekle" ile elle yaz. Ardından titreşim desenini belirle. WhatsApp adı ve Instagram adı için ayrı alanlar var; kişi iki uygulamada farklı adla görünüyorsa ikisini de yaz. Sonradan değiştirmek için listedeki kişiye dokun.
 3. **Dene:** "Test titreşimi" ile motorun çalıştığını kontrol et.
 4. **Mesajlar için:** "SMS" izni uygulama açılışında istenir. WhatsApp gibi uygulamalar için **Bildirim erişimini aç** düğmesinden Çağrı Titreşimi'ni aç. Android 13 ve üstünde seçenek gri ise: Uygulama bilgisi → ⋮ → **Kısıtlanmış ayarlara izin ver**, sonra tekrar dene.
 5. **Pil kısıtlamasını kaldır:** Uygulamayı pil optimizasyonundan muaf tut, yoksa telefon arka planda uygulamayı uyutabilir.
@@ -68,7 +68,7 @@ Tüm sürümler için sağdaki **Releases** bölümüne bakabilirsin.
 - **Hiç titremiyor:** Önce "Test titreşimi"ni dene. Titremiyorsa telefon ayarlarında titreşimin kapalı olmadığına bak.
 - **Test çalışıyor ama aramada titremiyor:** İzinlerin tamam olduğunu ve uygulamanın pil kısıtlamasından muaf olduğunu kontrol et. Xiaomi, Huawei ve Samsung'da ayrıca "otomatik başlatma" iznini ver.
 - **Belirli kişide titremiyor:** O kişi rehberde başka bir numarayla kayıtlı olabilir. Aradığı numarayı seçtiğinden emin ol. Gizli numaralar eşleşmez.
-- **WhatsApp mesajında titremiyor:** Bildirim erişiminin açık olduğunu kontrol et. Eşleşme bildirimdeki ada göre yapılır, yani listedeki kişi adı rehberdekiyle birebir aynı olmalı. Grup mesajları eşleşmez.
+- **WhatsApp mesajında titremiyor:** Bildirim erişiminin açık olduğunu kontrol et. Eşleşme bildirimdeki ada göre yapılır: WhatsApp'ta rehberdeki ad, Instagram'da mesajda görünen ad ya da kullanıcı adı. Kişinin penceresinden adı düzeltebilirsin. Grup mesajları eşleşmez.
 - **SMS'te titremiyor:** SMS izninin verildiğini ve gönderenin numarayla (harfli başlıkla değil) geldiğini kontrol et.
 - **Rahatsız Etme açıkken titremiyor:** Rahatsız Etme ayarlarında alarmlara izin verilmiş olmalı. Varsayılan olarak verilir.
 

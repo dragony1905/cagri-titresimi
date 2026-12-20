@@ -40,7 +40,14 @@ final class Messages {
         if (set == null) return null;
         for (String raw : set) {
             Entry e = Entry.parse(raw);
-            if (!e.name.trim().isEmpty() && t.equals(norm(e.name))) return e;
+            if (e.name.trim().isEmpty()) continue;
+            if (t.equals(norm(e.name))) return e;
+            // Bir kişiye birden fazla ad yazılabilir: "Ali; Ali Yılmaz; Abim"
+            if (e.name.indexOf(';') >= 0) {
+                for (String part : e.name.split(";")) {
+                    if (!part.trim().isEmpty() && t.equals(norm(part))) return e;
+                }
+            }
         }
         return null;
     }
