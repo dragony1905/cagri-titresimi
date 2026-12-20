@@ -31,6 +31,7 @@ Telefon sessizdeyken ya da Rahatsız Etme açıkken önemli bir aramayı kaçır
 - 🎛️ **Kişiye özel desen:** Her kişi için 7 farklı desenden birini ve "güçlü titreşim" seçeneğini ayarla. Seçince hemen deneyebilirsin. Telefonu açmadan kimin aradığını titreşimden anlarsın.
 - ⏱️ **Arama bitince de titret:** Kaçan aramada titreşim 10 sn, 30 sn, 1 dk ya da 5 dk daha sürsün. Aramayı açarsan hemen durur. "Titreşimi durdur" düğmesiyle elle de kesebilirsin.
 - 💬 **Mesajlarda da çalışır:** SMS ve WhatsApp, Telegram, Instagram, Messenger, Signal mesajlarında, listedeki kişi yazınca kendi desenleriyle kısa titreşim verir. Uygulamaları tek tek açıp kapatabilirsin.
+- 🆘 **Acil durum eşi:** İki kişi eşleşir. Birinin kırmızı düğmesine basınca diğerinin telefonu, sessizde bile, hem alarm sesiyle çalar hem titrer ve kilit ekranında kırmızı uyarı açılır.
 - 📞 **Tüm aramalar modu:** Tek anahtarla herkes için titreşimi aç.
 - ✋ **Akıllı kesme:** Arama açılınca, reddedilince ya da kaçırılınca titreşim durur.
 - 🧪 **Test düğmesi:** Telefonun titreşimini uygulamadan deneyebilirsin.
@@ -54,6 +55,23 @@ Tüm sürümler için sağdaki **Releases** bölümüne bakabilirsin.
 4. **Mesajlar için:** "SMS" izni uygulama açılışında istenir. WhatsApp gibi uygulamalar için **Bildirim erişimini aç** düğmesinden Çağrı Titreşimi'ni aç. Android 13 ve üstünde seçenek gri ise: Uygulama bilgisi → ⋮ → **Kısıtlanmış ayarlara izin ver**, sonra tekrar dene.
 5. **Pil kısıtlamasını kaldır:** Uygulamayı pil optimizasyonundan muaf tut, yoksa telefon arka planda uygulamayı uyutabilir.
 
+## 🆘 Acil durum eşi
+
+Aile ya da yakın biri için: biri düğmeye basınca diğerinin telefonu **sessiz modda bile** yüksek sesle çalar ve titrer.
+
+**Eşleştirme (iki telefonda da yapılır):**
+1. İkiniz de uygulamayı kurun.
+2. "Acil durum eşi" kartında **Eşleştir / düzenle**'ye dokunun.
+3. Her biriniz **diğerinin numarasını** yazın (`+90...` biçiminde) ve **aynı ortak kodu** girin. "Rastgele kod üret" ile kod çıkarıp ona söyleyebilirsiniz.
+4. **Acil durum izinlerini ver**'e dokunun (SMS gönderme/alma ve bildirim).
+5. **Bu telefonda test et** ile alarmı deneyin. Durdur düğmesi ya da bildirimdeki DURDUR ile susar.
+
+**Kullanım:** Kırmızı **ACİL DURUM** düğmesine bas, onayla. Eşinin telefonu çalar, titrer ve tam ekran uyarı açılır. Karşı taraf DURDUR'a basana kadar (en fazla 5 dakika) sürer.
+
+**Nasıl çalışır:** Mesaj SMS ile gider (`CT-ACIL kod`), internet ya da sunucu gerekmez. Karşı telefon, mesajın eşinin numarasından geldiğini ve kodun tuttuğunu doğrularsa alarmı başlatır. Operatörün SMS ücreti uygulanabilir. SMS gelen kutusunda da görünür, bu yüzden telefonunu başkasına açma.
+
+> ⚠️ Bu özellik yardımcı bir araçtır, **112'nin yerini tutmaz**. Sinyal yoksa SMS gitmez; uygulama gönderilemezse sana uyarı verir.
+
 ## 🧠 Nasıl çalışır?
 
 | Adım | Ne olur |
@@ -70,6 +88,7 @@ Tüm sürümler için sağdaki **Releases** bölümüne bakabilirsin.
 - **Belirli kişide titremiyor:** O kişi rehberde başka bir numarayla kayıtlı olabilir. Aradığı numarayı seçtiğinden emin ol. Gizli numaralar eşleşmez.
 - **WhatsApp mesajında titremiyor:** Bildirim erişiminin açık olduğunu kontrol et. Eşleşme bildirimdeki ada göre yapılır: WhatsApp'ta rehberdeki ad, Instagram'da mesajda görünen ad ya da kullanıcı adı. Kişinin penceresinden adı düzeltebilirsin. Grup mesajları eşleşmez.
 - **SMS'te titremiyor:** SMS izninin verildiğini ve gönderenin numarayla (harfli başlıkla değil) geldiğini kontrol et.
+- **Acil durum çalmıyor:** İki telefonda da eşleşme, numara ve kod birebir aynı mı bak. SMS ve bildirim izinleri verilmiş olmalı. Android 13 ve üstünde izin penceresi çıkmıyorsa Uygulama bilgisi → ⋮ → **Kısıtlanmış ayarlara izin ver**, sonra izinleri tekrar iste. Alarm sesi telefonun alarm ses düzeyini kullanır, uygulama onu sonuna açmaya çalışır.
 - **Rahatsız Etme açıkken titremiyor:** Rahatsız Etme ayarlarında alarmlara izin verilmiş olmalı. Varsayılan olarak verilir.
 
 ## 🏗️ Derleme
