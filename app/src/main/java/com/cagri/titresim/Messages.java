@@ -186,7 +186,14 @@ final class Messages {
         if (e == null && !sp.getBoolean(KEY_MSG_ALL, false)) return;
         if (CallReceiver.isRinging()) return; // arama çalarken araya girme
 
+        if (CallReceiver.soundOn(c) && !sp.getBoolean(CallReceiver.KEY_SOUND_ON, true)) return;
+
         Vibe v = e != null ? e.msg : Entry.defaults(sp).msg;
-        CallReceiver.vibrate(c, Patterns.message(v));
+        Context app = c.getApplicationContext();
+        CallReceiver.vibrate(app, Patterns.message(v));
+        // Sistemin bildirim titreşimi bizimkini kesebilir: kısa bir süre sonra tekrar çal
+        new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> {
+            if (!CallReceiver.isRinging()) CallReceiver.vibrate(app, Patterns.message(v));
+        }, 700);
     }
 }

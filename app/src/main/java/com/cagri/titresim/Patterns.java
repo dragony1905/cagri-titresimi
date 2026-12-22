@@ -101,6 +101,11 @@ final class Patterns {
         return build(v, 65000, 400);
     }
 
+    /** Desenin tek döngüsü (başta 0 bekleme ile); tekrarlı çalmak için. */
+    static Wave loop(Vibe v) {
+        return build(v, 1, 1000);
+    }
+
     /** Mesaj geldiğinde verilecek kısa desen (yaklaşık 3,5 saniye). */
     static Wave message(Vibe v) {
         return build(v, 3500, 120);

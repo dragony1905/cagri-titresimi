@@ -20,6 +20,10 @@ public class CallReceiver extends BroadcastReceiver {
     /** Arama bittikten sonra titreşimin süreceği süre (ms). 0 = kapalı. */
     static final String KEY_AFTER = "after_ms";
     static final int DEFAULT_AFTER_MS = 60000;
+    /** Telefon sesliyken (zil açık) de titret. */
+    static final String KEY_SOUND_ON = "vibrate_when_sound_on";
+
+    private static final android.os.Handler MAIN = new android.os.Handler(android.os.Looper.getMainLooper());
 
     // Çalma sırasında bizim başlattığımız titreşimin durumu
     private static boolean active = false;     // titreşim başlatıldı
@@ -45,16 +49,34 @@ public class CallReceiver extends BroadcastReceiver {
             boolean live = active && System.currentTimeMillis() < until;
             if (live && (resolved || !hasNumber)) return;
 
+            if (soundOn(context) && !sp.getBoolean(KEY_SOUND_ON, true)) return;
+
             Entry e = find(sp, number);
             if (e == null && !sp.getBoolean(KEY_ALL, false)) return;
 
             Vibe v = e != null ? e.call : Entry.defaults(sp).call;
-            if (vibrate(context, Patterns.ring(v))) {
+            if (vibrateLoop(context, v)) {
                 active = true;
                 resolved = hasNumber;
                 answered = false;
                 curVibe = v;
-                until = System.currentTimeMillis() + 70000;
+                long token = System.currentTimeMillis();
+                until = token + 70000;
+
+                // Telefon sesliyken sistem kendi zil titreşimini birazdan başlatıp bizimkini bastırır.
+                // Tekrarlı titreşim her zaman önceliklidir: birkaç kez yeniden başlatıp geri alıyoruz.
+                Context app = context.getApplicationContext();
+                PendingResult pr = goAsync();
+                for (long d : new long[]{600, 1500, 3000}) {
+                    MAIN.postDelayed(() -> {
+                        if (active && !answered && until == token + 70000) vibrateLoop(app, v);
+                    }, d);
+                }
+                MAIN.postDelayed(pr::finish, 3500);
+                // Güvenlik: arama bitişi kaçırılırsa 70 saniyede dur
+                MAIN.postDelayed(() -> {
+                    if (until == token + 70000) stop(app);
+                }, 70000);
             }
 
         } else if (TelephonyManager.EXTRA_STATE_OFFHOOK.equals(state)) {
@@ -100,6 +122,30 @@ public class CallReceiver extends BroadcastReceiver {
         if (s == null) return "";
         String d = s.replaceAll("\\D", "");
         return d.length() > 10 ? d.substring(d.length() - 10) : d;
+    }
+
+    /** Zil sesi açık mı (sessiz ya da titreşim modunda değil)? */
+    static boolean soundOn(Context c) {
+        try {
+            android.media.AudioManager am =
+                    (android.media.AudioManager) c.getApplicationContext().getSystemService(Context.AUDIO_SERVICE);
+            return am.getRingerMode() == android.media.AudioManager.RINGER_MODE_NORMAL;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    /** Deseni durdurulana kadar tekrarlayarak çalar (arama boyunca). */
+    static boolean vibrateLoop(Context context, Vibe vb) {
+        Vibrator v = (Vibrator) context.getApplicationContext().getSystemService(Context.VIBRATOR_SERVICE);
+        if (v == null || !v.hasVibrator()) return false;
+        Patterns.Wave w = Patterns.loop(vb);
+        AudioAttributes attrs = new AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_ALARM)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                .build();
+        v.vibrate(VibrationEffect.createWaveform(w.timings, w.amps, 1), attrs);
+        return true;
     }
 
     /** Telefon titreşim şiddetini ayarlamayı destekliyor mu? */

@@ -130,6 +130,10 @@ public class MainActivity extends Activity {
                 L.s("Açıksa listede olmayanlar da varsayılan titreşimle titretir.",
                         "When on, people not on your list also vibrate with the default vibration."),
                 CallReceiver.KEY_ALL, false);
+        addSwitch(cardSettings, L.s("Ses açıkken de titret", "Vibrate when sound is on too"),
+                L.s("Telefon sesliyken de zil sesiyle birlikte kişinin kendi titreşimi çalar.",
+                        "When your phone isn't silent, the person's vibration plays along with the ringtone."),
+                CallReceiver.KEY_SOUND_ON, true);
 
         afterBtn = ghostButton("", v -> showAfterDialog());
         cardSettings.addView(afterBtn, buttonLp());
